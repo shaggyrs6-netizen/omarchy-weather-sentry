@@ -1,0 +1,7 @@
+spike/out/
+__pycache__/
+*.pyc
+dist/
+/CLAUDE.md
+/HANDOFF-*.md
+/screenshots/panel-configure.png

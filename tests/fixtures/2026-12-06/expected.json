@@ -1,0 +1,94 @@
+{
+  "point": {
+    "lat": 36.19,
+    "lon": -86.52
+  },
+  "spc_day1": {
+    "1200z_cat": [
+      "Enhanced Risk"
+    ],
+    "1200z_torn": [
+      "5% Tornado Risk",
+      "Tornado Conditional Intensity Group 1 Risk"
+    ],
+    "1200z_wind": [
+      "30% Wind Risk",
+      "Wind Conditional Intensity Group 1 Risk"
+    ],
+    "1200z_hail": [
+      "5% Hail Risk"
+    ],
+    "1300z_cat": [
+      "Enhanced Risk"
+    ],
+    "1300z_torn": [
+      "5% Tornado Risk",
+      "Tornado Conditional Intensity Group 1 Risk"
+    ],
+    "1300z_wind": [
+      "30% Wind Risk",
+      "Wind Conditional Intensity Group 1 Risk"
+    ],
+    "1300z_hail": [
+      "5% Hail Risk"
+    ],
+    "1630z_cat": [
+      "Slight Risk"
+    ],
+    "1630z_torn": [
+      "2% Tornado Risk",
+      "Tornado Conditional Intensity Group 1 Risk"
+    ],
+    "1630z_wind": [
+      "15% Wind Risk"
+    ],
+    "1630z_hail": [
+      "5% Hail Risk"
+    ],
+    "2000z_cat": [
+      "Slight Risk"
+    ],
+    "2000z_torn": [
+      "2% Tornado Risk"
+    ],
+    "2000z_wind": [
+      "15% Wind Risk"
+    ],
+    "2000z_hail": []
+  },
+  "notes": [],
+  "nws_alerts": [
+    {
+      "event": "Flood Watch",
+      "onset": "2026-12-06T06:00:00-06:00"
+    },
+    {
+      "event": "Flash Flood Warning",
+      "onset": "2026-12-06T11:41:00-06:00"
+    },
+    {
+      "event": "Flash Flood Warning",
+      "onset": "2026-12-06T13:20:00-06:00"
+    },
+    {
+      "event": "Flood Watch",
+      "onset": "2026-12-06T14:34:00-06:00"
+    },
+    {
+      "event": "Flash Flood Warning",
+      "onset": "2026-12-06T15:22:00-06:00"
+    },
+    {
+      "event": "Flood Watch",
+      "onset": "2026-12-06T17:27:00-06:00"
+    }
+  ],
+  "wpc_ero_day1": [
+    "SLGT"
+  ],
+  "hrrr_peak_cape": {
+    "time_local": "2026-12-06T13:00",
+    "cape": 420.0,
+    "cin": 1.0
+  }
+}

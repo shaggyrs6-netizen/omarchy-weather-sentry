@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Offline test suite. Exit 0 = everything passed.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+python3 -m py_compile spike/*.py worker/*.py rules/*.py tests/*.py
+python3 -m unittest discover -s tests -p 'test_*.py'
+if command -v omarchy-plugin-validate >/dev/null; then
+  omarchy-plugin-validate . && echo "plugin manifest: valid"
+else
+  echo "skip: omarchy-plugin-validate not installed"
+fi

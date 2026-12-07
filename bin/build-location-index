@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""Build the bundled offline index from the Census Places and ZCTA Gazetteer ZIPs."""
+
+import argparse
+import csv
+import gzip
+import io
+from pathlib import Path
+from zipfile import ZipFile
+
+
+SUFFIXES = {
+    "21": " borough", "25": " city", "37": " municipality", "43": " town",
+    "47": " village", "53": " city and borough", "55": " comunidad",
+    "57": " CDP", "62": " zona urbana", "CG": " consolidated government",
+    "CN": " corporation", "MG": " metropolitan government",
+    "UC": " urban county", "UG": " unified government",
+}
+
+
+def records(path, kind):
+    with ZipFile(path) as archive:
+        (member,) = archive.namelist()
+        with archive.open(member) as source:
+            for row in csv.DictReader(io.TextIOWrapper(source, encoding="utf-8-sig"), delimiter="|"):
+                point = [f"{float(row[field]):.4f}" for field in ("INTPTLAT", "INTPTLONG")]
+                if kind == "place":
+                    name = row["NAME"].removesuffix(SUFFIXES.get(row["LSAD"], " (balance)"))
+                    yield [kind, row["GEOID"], name, row["USPS"], *point]
+                else:
+                    yield [kind, row["GEOID"], "", "", *point]
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("places_zip", type=Path)
+    parser.add_argument("zcta_zip", type=Path)
+    args = parser.parse_args()
+    output = Path(__file__).resolve().parents[1] / "worker" / "us-locations.tsv.gz"
+    with output.open("xb") as raw, gzip.GzipFile(filename="", fileobj=raw, mode="wb", mtime=0) as packed:
+        with io.TextIOWrapper(packed, encoding="utf-8", newline="") as stream:
+            writer = csv.writer(stream, delimiter="\t", lineterminator="\n")
+            writer.writerows(records(args.places_zip, "place"))
+            writer.writerows(records(args.zcta_zip, "zip"))

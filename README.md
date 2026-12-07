@@ -1,0 +1,156 @@
+# Omarchy Weather Sentry
+
+An Omarchy bar plugin for the United States. It shows official National Weather Service
+alerts for up to three saved places, first and word for word. Below them it shows the Storm
+Prediction Center and Weather Prediction Center outlooks and the model ingredients behind
+them, explained in plain English.
+
+> **Not a replacement for NOAA Weather Radio, Wireless Emergency Alerts or local officials.**
+> Weather Sentry explains official alerts. It never issues, softens or replaces them, and it
+> can fail: if your network, a data source or the plugin stops, you may not be warned.
+
+![Panel during the 6 December 2026 replay for Mount Juliet, Tennessee](screenshots/panel-mount-juliet.png)
+
+## What it shows
+
+- **The bar pill** shows one of these, in order:
+  1. The most serious active NWS alert across your places, in NWS's own words. Warnings are red and watches are yellow.
+  2. Today's SPC risk category.
+  3. A quiet icon.
+
+  If alerts for any place are out of date, it says **No alert data**, never the quiet icon.
+- **The panel**, in a fixed order:
+  1. **Official NWS alerts.** The full text is one click away.
+  2. **Outlooks.** SPC days 1, 2 and 3, and WPC excessive rainfall, as the agencies label them.
+  3. **A 12-hour timeline** showing when each ingredient peaks, against the SPC outlook window.
+  4. **Cards for Tornado, Large hail, Damaging wind and Flash flooding.** Each card shows the official risk, the ingredients with units and times, and plain-English sentences. Every value names its model and run time, and every card shows how old its data is.
+- **Notifications.** Each NWS warning or watch for a saved place notifies once, and again for each NWS update. A restart sends nothing again.
+  - Warnings are critical: they stay on screen and get through Do Not Disturb and fullscreen windows.
+  - Watches are normal and respect Do Not Disturb.
+  - Advisories, statements, outlooks and ingredients never notify.
+
+### How it stays honest
+
+- **Fixed sentences.** Ingredient sentences come from a fixed, tested rule table (`rules/table.py`). They describe what the model shows and never forecast. Words like "likely" appear only when quoting SPC or NWS.
+- **Missing data stays missing.** Missing or stale data is shown as missing, never guessed.
+- **No estimates.** Storm-relative helicity, downdraught CAPE and updraft values are not available from the data source, so they are not shown or estimated.
+- **Derived values are labelled.** Shear and lapse rate are worked out from other fields and say so.
+
+## Requirements
+
+- **Omarchy** with the Quattro shell and `omarchy-plugin-validate`. Checked on Omarchy 4.6.0 with Quickshell 0.3.2.
+- **Python 3** (standard library only) and **curl**.
+- **A place in the United States.** NWS, SPC and WPC cover the US only.
+
+## Install
+
+From the source folder (a release archive or a clone):
+
+```bash
+./bin/install
+omarchy restart shell
+omarchy bar put shaggyrs6.weather-sentry --section right
+```
+
+`bin/install` runs the offline tests first, installs only the runtime files into
+`~/.config/omarchy/plugins/shaggyrs6.weather-sentry`, and keeps any previous install as a
+backup. Use `omarchy restart shell`, not a refresh, after installing or upgrading.
+
+## Set your places
+
+Open Weather Sentry from the bar. Enter a US city or a five-digit ZIP code, select
+**Search**, then choose a match. Use a state abbreviation for a more specific search,
+for example `Springfield, IL`. Your first place is home. Open **Manage locations**
+to add or change up to three places.
+
+Search runs on your device using bundled US Census data. Weather and alerts apply to
+one reference point inside the selected city or ZIP area. Some postal ZIP codes,
+including some used only for PO boxes, have no mapped area. If a place is missing or
+you need a more precise point, use the coordinate command below.
+
+Saved places are kept in a private file (`~/.local/state/weather-sentry/locations.json`,
+readable only by you). They stay outside Omarchy's shell settings.
+
+```bash
+P=~/.config/omarchy/plugins/shaggyrs6.weather-sentry/worker/sentry.py
+python3 $P locations set --slot 1 --name Home --lat 39.80 --lon -89.65
+python3 $P locations set --slot 2 --name Office --lat 39.84 --lon -89.65
+python3 $P locations list
+python3 $P locations remove --slot 2
+```
+
+The plugin picks up changes within about a minute. Nothing is looked up from your IP address.
+
+## Settings
+
+In Omarchy's widget settings, or with `omarchy bar set shaggyrs6.weather-sentry <key> <value>`:
+
+| Key | Values | Default |
+| --- | --- | --- |
+| `units` | `us` (mph, inches, feet) or `metric` (km/h, mm, metres) | `us` |
+| `notifyWarnings` | `true` or `false` | `true` |
+| `notifyWatches` | `true` or `false` | `true` |
+| `demoMode` | `true` replays 6 December 2026 from saved data, with no network requests and no notifications | `false` |
+
+## Upgrade, roll back or remove
+
+- **Upgrade:** `./bin/install` from the new version, then `omarchy restart shell`. Your places, notification history and cache are kept.
+- **Roll back** to the install kept before the last upgrade: `./bin/rollback`, then `omarchy restart shell`.
+- **Remove:** `omarchy plugin remove shaggyrs6.weather-sentry`. Omarchy unloads the plugin, which stops its worker, and keeps the folder as a backup. Your places and history stay in `~/.local/state/weather-sentry/` until you delete that folder yourself.
+
+## Privacy and network access
+
+The plugin itself makes no network requests. One Python worker does, using `curl`, only to
+these fixed HTTPS hosts, with timeouts, size limits and no redirects:
+
+| Host | What | How often |
+| --- | --- | --- |
+| `api.weather.gov` | Active alerts for each saved place | Every 5 minutes; every 2 while an alert is active |
+| `www.spc.noaa.gov` | Convective outlooks, days 1 to 3 (national files, tested locally) | Every 30 to 60 minutes; day 1 every 15 while an alert is active |
+| `www.wpc.ncep.noaa.gov` | Excessive rainfall outlook, day 1 (national file) | Every 30 minutes |
+| `api.open-meteo.com` | HRRR and GFS model values for each saved place, and HRRR run time | Hourly; every 30 minutes while an alert is active |
+
+- **What's shared:** city and ZIP searches run locally. NWS and Open-Meteo receive the saved coordinates rounded to 4 decimal places, which are used to look up alerts and model data. Saved names stay local.
+- **Request budget:** the budget is saved to disk before every request. Failures back off from 20 seconds to 10 minutes, and any `Retry-After` a server sends is honoured.
+- **Daily caps:** each source has a daily cap. With three places the worst case is about 430 Open-Meteo requests a day, well under its free limit.
+- **Where data lives:** cached responses and the request budget stay in `~/.local/state/weather-sentry/`, readable only by you.
+- **Safe text:** text from the network is only ever shown as plain text, never as markup, and is passed to notifications as separate arguments, never through a shell.
+
+## Troubleshooting
+
+- **Plugin status:** `qs ipc -i <instance> call shaggyrs6.weather-sentry.service status` prints the worker state, settings and data status for each place. The instance comes from `qs list --all`.
+- **"No alert data":** NWS alerts for at least one place are older than 10 minutes. Check your network, and use weather.gov or local media meanwhile.
+- **"Worker stopped":** the worker failed three times. Run `omarchy restart shell`. If it persists, run `python3 $P once` to see the error.
+
+## Development
+
+```bash
+./bin/test        # 105 offline tests and manifest validation; exit 0 = pass
+./bin/test-gui    # isolated Qt test of the pill and panel; writes screenshots/
+python3 worker/sentry.py demo     # the 6 December 2026 replay as JSON
+python3 worker/sentry.py replay --fixture tests/fixtures/2026-12-06 --start 06:00 --end 18:00
+./bin/package     # source archive and SHA256SUMS in dist/
+./bin/release-check dist/omarchy-weather-sentry-<version>.tar.gz   # install, upgrade and rollback checks
+```
+
+| Path | What it is |
+| --- | --- |
+| `manifest.json` | Plugin `shaggyrs6.weather-sentry`: a service plus a bar widget |
+| `Service.qml` | Runs the one Python worker and keeps its latest snapshot |
+| `BarWidget.qml`, `SentryPanel.qml`, `AlertItem.qml`, `HazardCard.qml`, `TimelineStrip.qml` | Bar pill and panel. They only draw what the worker produced |
+| `worker/` | Fetching, cache, budget, lock, backoff, places, model merge, derived values, pill choice, notifications |
+| `rules/` | The fixed rule table and the hazard cards |
+| `tests/` | Offline tests, the GUI test, and the 6 December 2026 replay fixture |
+| `spike/` | Phase 0 data research: `MODELS.md` and `VARIABLES.md` record what each source really provides |
+
+## Data sources and attribution
+
+- **[National Weather Service API](https://www.weather.gov/documentation/services-web-API):** official alerts. US Government work.
+- **[Storm Prediction Center](https://www.spc.noaa.gov/gis/):** convective outlooks. US Government work.
+- **[Weather Prediction Center](https://www.wpc.ncep.noaa.gov/qpf/excessive_rainfall_outlook_ero.php):** excessive rainfall outlook. US Government work.
+- **[Open-Meteo](https://open-meteo.com/):** model values from NOAA's HRRR and GFS. Weather data by Open-Meteo.com, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- **[Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/):** the WPC outlook history in the 6 December 2026 test fixture only. It is unofficial and never used live.
+- **[US Census Bureau Gazetteer Files](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.2025.html):** reference points for local city and ZIP-area search.
+
+See `NOTICES.md`. The plugin's own source is MIT licensed (`LICENSE`); that licence does not
+cover the data or the agencies' names.

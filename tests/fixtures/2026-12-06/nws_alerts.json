@@ -1,0 +1,1113 @@
+{
+    "@context": [
+        "https://geojson.org/geojson-ld/geojson-context.jsonld",
+        {
+            "@version": "1.1",
+            "wx": "https://api.weather.gov/ontology#",
+            "@vocab": "https://api.weather.gov/ontology#"
+        }
+    ],
+    "type": "FeatureCollection",
+    "features": [
+        {
+            "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.84d465b4a42300b6f32cdb16d0065be4c05a04c0.001.1",
+            "type": "Feature",
+            "geometry": null,
+            "properties": {
+                "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.84d465b4a42300b6f32cdb16d0065be4c05a04c0.001.1",
+                "@type": "wx:Alert",
+                "id": "urn:oid:2.49.0.1.840.0.84d465b4a42300b6f32cdb16d0065be4c05a04c0.001.1",
+                "areaDesc": "Robertson; Sumner; Macon; Clay; Pickett; Dickson; Cheatham; Davidson; Wilson; Trousdale; Smith; Jackson; Putnam; Overton; Fentress; Hickman; Lewis; Williamson; Maury; Marshall; Rutherford; Cannon; De Kalb; White; Cumberland; Bedford; Coffee; Warren; Grundy; Van Buren; Wayne; Lawrence; Giles",
+                "geocode": {
+                    "SAME": [
+                        "047147",
+                        "047165",
+                        "047111",
+                        "047027",
+                        "047137",
+                        "047043",
+                        "047021",
+                        "047037",
+                        "047189",
+                        "047169",
+                        "047159",
+                        "047087",
+                        "047141",
+                        "047133",
+                        "047049",
+                        "047081",
+                        "047101",
+                        "047187",
+                        "047119",
+                        "047117",
+                        "047149",
+                        "047015",
+                        "047041",
+                        "047185",
+                        "047035",
+                        "047003",
+                        "047031",
+                        "047177",
+                        "047061",
+                        "047175",
+                        "047181",
+                        "047099",
+                        "047055"
+                    ],
+                    "UGC": [
+                        "TNZ007",
+                        "TNZ008",
+                        "TNZ009",
+                        "TNZ010",
+                        "TNZ011",
+                        "TNZ025",
+                        "TNZ026",
+                        "TNZ027",
+                        "TNZ028",
+                        "TNZ029",
+                        "TNZ030",
+                        "TNZ031",
+                        "TNZ032",
+                        "TNZ033",
+                        "TNZ034",
+                        "TNZ057",
+                        "TNZ058",
+                        "TNZ059",
+                        "TNZ060",
+                        "TNZ061",
+                        "TNZ062",
+                        "TNZ063",
+                        "TNZ064",
+                        "TNZ065",
+                        "TNZ066",
+                        "TNZ075",
+                        "TNZ077",
+                        "TNZ078",
+                        "TNZ079",
+                        "TNZ080",
+                        "TNZ093",
+                        "TNZ094",
+                        "TNZ095"
+                    ]
+                },
+                "affectedZones": [
+                    "https://api.weather.gov/zones/forecast/TNZ007",
+                    "https://api.weather.gov/zones/forecast/TNZ008",
+                    "https://api.weather.gov/zones/forecast/TNZ009",
+                    "https://api.weather.gov/zones/forecast/TNZ010",
+                    "https://api.weather.gov/zones/forecast/TNZ011",
+                    "https://api.weather.gov/zones/forecast/TNZ025",
+                    "https://api.weather.gov/zones/forecast/TNZ026",
+                    "https://api.weather.gov/zones/forecast/TNZ027",
+                    "https://api.weather.gov/zones/forecast/TNZ028",
+                    "https://api.weather.gov/zones/forecast/TNZ029",
+                    "https://api.weather.gov/zones/forecast/TNZ030",
+                    "https://api.weather.gov/zones/forecast/TNZ031",
+                    "https://api.weather.gov/zones/forecast/TNZ032",
+                    "https://api.weather.gov/zones/forecast/TNZ033",
+                    "https://api.weather.gov/zones/forecast/TNZ034",
+                    "https://api.weather.gov/zones/forecast/TNZ057",
+                    "https://api.weather.gov/zones/forecast/TNZ058",
+                    "https://api.weather.gov/zones/forecast/TNZ059",
+                    "https://api.weather.gov/zones/forecast/TNZ060",
+                    "https://api.weather.gov/zones/forecast/TNZ061",
+                    "https://api.weather.gov/zones/forecast/TNZ062",
+                    "https://api.weather.gov/zones/forecast/TNZ063",
+                    "https://api.weather.gov/zones/forecast/TNZ064",
+                    "https://api.weather.gov/zones/forecast/TNZ065",
+                    "https://api.weather.gov/zones/forecast/TNZ066",
+                    "https://api.weather.gov/zones/forecast/TNZ075",
+                    "https://api.weather.gov/zones/forecast/TNZ077",
+                    "https://api.weather.gov/zones/forecast/TNZ078",
+                    "https://api.weather.gov/zones/forecast/TNZ079",
+                    "https://api.weather.gov/zones/forecast/TNZ080",
+                    "https://api.weather.gov/zones/forecast/TNZ093",
+                    "https://api.weather.gov/zones/forecast/TNZ094",
+                    "https://api.weather.gov/zones/forecast/TNZ095"
+                ],
+                "references": [
+                    {
+                        "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.5b24760be43121a342b1827da748468f5b0f7a1d.002.1",
+                        "identifier": "urn:oid:2.49.0.1.840.0.5b24760be43121a342b1827da748468f5b0f7a1d.002.1",
+                        "sender": "w-nws.webmaster@noaa.gov",
+                        "sent": "2026-12-06T14:34:00-06:00"
+                    }
+                ],
+                "sent": "2026-12-06T17:27:00-06:00",
+                "effective": "2026-12-06T17:27:00-06:00",
+                "onset": "2026-12-06T17:27:00-06:00",
+                "expires": "2026-12-06T17:42:55-06:00",
+                "ends": "2026-12-07T00:00:00-06:00",
+                "status": "Actual",
+                "messageType": "Cancel",
+                "category": "Met",
+                "severity": "Minor",
+                "certainty": "Observed",
+                "urgency": "Past",
+                "event": "Flood Watch",
+                "sender": "w-nws.webmaster@noaa.gov",
+                "senderName": "NWS Nashville TN",
+                "headline": "The Flood Watch has been cancelled.",
+                "description": "The Flood Watch has been cancelled and is no longer in effect.",
+                "instruction": null,
+                "response": "AllClear",
+                "note": null,
+                "parameters": {
+                    "AWIPSidentifier": [
+                        "FFAOHX"
+                    ],
+                    "WMOidentifier": [
+                        "WGUS64 KOHX 062327"
+                    ],
+                    "NWSheadline": [
+                        "FLOOD WATCH IS CANCELLED"
+                    ],
+                    "BLOCKCHANNEL": [
+                        "EAS",
+                        "NWEM",
+                        "CMAS"
+                    ],
+                    "EAS-ORG": [
+                        "WXR"
+                    ],
+                    "VTEC": [
+                        "/O.CAN.KOHX.FA.A.0007.000000T0000Z-261207T0600Z/"
+                    ],
+                    "eventEndingTime": [
+                        "2026-12-07T00:00:00-06:00"
+                    ],
+                    "expiredReferences": [
+                        "w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.6b3e5c3989e34e322539ec28eac7cdea580bba67.001.1,2026-12-06T02:06:00-06:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.ae5075a33d2db4bfc0f0437296748c455b4c995f.001.1,2026-12-05T17:51:00-06:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.5bde7e89beabcce46371e55432526dc18e5e8282.001.1,2026-12-05T06:35:00-06:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.1746a5adc42ca921e6fb82dffe0cedccd9bfb3ed.001.1,2026-12-04T17:28:00-06:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.ffed3b459d9898cfd8e8fcd0e5044c48256ac65c.001.1,2026-12-04T08:32:00-06:00"
+                    ]
+                },
+                "scope": "Public",
+                "code": "IPAWSv1.0",
+                "language": "en-US",
+                "web": "http://www.weather.gov",
+                "eventCode": {
+                    "SAME": [
+                        "FFA"
+                    ],
+                    "NationalWeatherService": [
+                        "FAA"
+                    ]
+                }
+            }
+        },
+        {
+            "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.2cbcdb0c0b28525bfe954632e65beebdcf18a59a.001.1",
+            "type": "Feature",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            -87.01,
+                            35.58
+                        ],
+                        [
+                            -86.85,
+                            36.04
+                        ],
+                        [
+                            -86.67,
+                            36.16
+                        ],
+                        [
+                            -86.6,
+                            36.25
+                        ],
+                        [
+                            -86.42,
+                            36.36
+                        ],
+                        [
+                            -86.27,
+                            36.46
+                        ],
+                        [
+                            -86.22,
+                            36.58
+                        ],
+                        [
+                            -85.93,
+                            36.58
+                        ],
+                        [
+                            -86.48,
+                            35.59
+                        ],
+                        [
+                            -87.01,
+                            35.58
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.2cbcdb0c0b28525bfe954632e65beebdcf18a59a.001.1",
+                "@type": "wx:Alert",
+                "id": "urn:oid:2.49.0.1.840.0.2cbcdb0c0b28525bfe954632e65beebdcf18a59a.001.1",
+                "areaDesc": "Bedford, TN; Davidson, TN; Macon, TN; Marshall, TN; Maury, TN; Rutherford, TN; Smith, TN; Sumner, TN; Trousdale, TN; Williamson, TN; Wilson, TN",
+                "geocode": {
+                    "SAME": [
+                        "047003",
+                        "047037",
+                        "047111",
+                        "047117",
+                        "047119",
+                        "047149",
+                        "047159",
+                        "047165",
+                        "047169",
+                        "047187",
+                        "047189"
+                    ],
+                    "UGC": [
+                        "TNC003",
+                        "TNC037",
+                        "TNC111",
+                        "TNC117",
+                        "TNC119",
+                        "TNC149",
+                        "TNC159",
+                        "TNC165",
+                        "TNC169",
+                        "TNC187",
+                        "TNC189"
+                    ]
+                },
+                "affectedZones": [
+                    "https://api.weather.gov/zones/county/TNC003",
+                    "https://api.weather.gov/zones/county/TNC037",
+                    "https://api.weather.gov/zones/county/TNC111",
+                    "https://api.weather.gov/zones/county/TNC117",
+                    "https://api.weather.gov/zones/county/TNC119",
+                    "https://api.weather.gov/zones/county/TNC149",
+                    "https://api.weather.gov/zones/county/TNC159",
+                    "https://api.weather.gov/zones/county/TNC165",
+                    "https://api.weather.gov/zones/county/TNC169",
+                    "https://api.weather.gov/zones/county/TNC187",
+                    "https://api.weather.gov/zones/county/TNC189"
+                ],
+                "references": [
+                    {
+                        "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.6074600fd907d3e8031ad756070cb0767ce16422.001.1",
+                        "identifier": "urn:oid:2.49.0.1.840.0.6074600fd907d3e8031ad756070cb0767ce16422.001.1",
+                        "sender": "w-nws.webmaster@noaa.gov",
+                        "sent": "2026-12-06T13:20:00-06:00"
+                    }
+                ],
+                "sent": "2026-12-06T15:22:00-06:00",
+                "effective": "2026-12-06T15:22:00-06:00",
+                "onset": "2026-12-06T15:22:00-06:00",
+                "expires": "2026-12-06T17:45:00-06:00",
+                "ends": "2026-12-06T17:45:00-06:00",
+                "status": "Actual",
+                "messageType": "Update",
+                "category": "Met",
+                "severity": "Severe",
+                "certainty": "Likely",
+                "urgency": "Immediate",
+                "event": "Flash Flood Warning",
+                "sender": "w-nws.webmaster@noaa.gov",
+                "senderName": "NWS Nashville TN",
+                "headline": "Flash Flood Warning issued December 6 at 3:22PM CST until December 6 at 5:45PM CST by NWS Nashville TN",
+                "description": "FFWOHX\n\nThe National Weather Service in Nashville has extended the\n\n* Flash Flood Warning for...\nNorthwestern Bedford County in Middle Tennessee...\nSoutheastern Davidson County in Middle Tennessee...\nSouthwestern Macon County in Middle Tennessee...\nNortheastern Marshall County in Middle Tennessee...\nNortheastern Maury County in Middle Tennessee...\nRutherford County in Middle Tennessee...\nNorthwestern Smith County in Middle Tennessee...\nSoutheastern Sumner County in Middle Tennessee...\nTrousdale County in Middle Tennessee...\nEastern Williamson County in Middle Tennessee...\nWilson County in Middle Tennessee...\n\n* Until 545 PM CST.\n\n* At 322 PM CST, Creeks and streams across the warned area remain\nelevated, but with little additional rainfall expected the rest of\nthis afternoon and evening, water levels will begin to subside if\nthey have not already.\n\nHAZARD...Flash flooding caused by thunderstorms.\n\nSOURCE...Radar indicated.\n\nIMPACT...Flash flooding of small creeks and streams, urban areas,\nhighways, streets and underpasses as well as other poor\ndrainage and low-lying areas.\n\n* Some locations that will experience flash flooding include...\nMurfreesboro, Franklin, Lebanon, Lafayette, Hartsville, Smyrna,\nBrentwood, La Vergne, Spring Hill, Mount Juliet, Nolensville,\nForest Hills, Oak Hill, Westmoreland, Thompson's Station, Rural\nHill and Walterhill.\n\nThis includes the following highways...\nInterstate 40 between mile markers 216 and 246. Interstate 840\nbetween mile markers 27 and 76. Interstate 24 between mile markers 53\nand 83. Interstate 65 between mile markers 42 and 78.",
+                "instruction": "Turn around, don't drown when encountering flooded roads. Most flood\ndeaths occur in vehicles.",
+                "response": "Avoid",
+                "note": null,
+                "parameters": {
+                    "AWIPSidentifier": [
+                        "FFWOHX"
+                    ],
+                    "WMOidentifier": [
+                        "WGUS54 KOHX 062122"
+                    ],
+                    "flashFloodDetection": [
+                        "RADAR INDICATED"
+                    ],
+                    "BLOCKCHANNEL": [
+                        "EAS",
+                        "NWEM",
+                        "CMAS"
+                    ],
+                    "EAS-ORG": [
+                        "WXR"
+                    ],
+                    "VTEC": [
+                        "/O.EXT.KOHX.FF.W.0082.000000T0000Z-261206T2345Z/"
+                    ],
+                    "eventEndingTime": [
+                        "2026-12-06T17:45:00-06:00"
+                    ],
+                    "expiredReferences": [
+                        "w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.6b014c4fcb542460db8422733c876890d500c270.001.1,2026-12-06T11:41:00-06:00"
+                    ]
+                },
+                "scope": "Public",
+                "code": "IPAWSv1.0",
+                "language": "en-US",
+                "web": "http://www.weather.gov",
+                "eventCode": {
+                    "SAME": [
+                        "FFW"
+                    ],
+                    "NationalWeatherService": [
+                        "FFW"
+                    ]
+                },
+                "replacedBy": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.f621128fc804290a64a365f0f8e39bdb5ccd6815.001.1",
+                "replacedAt": "2026-12-06T18:29:00-06:00"
+            }
+        },
+        {
+            "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.5b24760be43121a342b1827da748468f5b0f7a1d.002.1",
+            "type": "Feature",
+            "geometry": null,
+            "properties": {
+                "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.5b24760be43121a342b1827da748468f5b0f7a1d.002.1",
+                "@type": "wx:Alert",
+                "id": "urn:oid:2.49.0.1.840.0.5b24760be43121a342b1827da748468f5b0f7a1d.002.1",
+                "areaDesc": "Robertson; Sumner; Macon; Clay; Pickett; Dickson; Cheatham; Davidson; Wilson; Trousdale; Smith; Jackson; Putnam; Overton; Fentress; Hickman; Lewis; Williamson; Maury; Marshall; Rutherford; Cannon; De Kalb; White; Cumberland; Bedford; Coffee; Warren; Grundy; Van Buren; Wayne; Lawrence; Giles",
+                "geocode": {
+                    "SAME": [
+                        "047147",
+                        "047165",
+                        "047111",
+                        "047027",
+                        "047137",
+                        "047043",
+                        "047021",
+                        "047037",
+                        "047189",
+                        "047169",
+                        "047159",
+                        "047087",
+                        "047141",
+                        "047133",
+                        "047049",
+                        "047081",
+                        "047101",
+                        "047187",
+                        "047119",
+                        "047117",
+                        "047149",
+                        "047015",
+                        "047041",
+                        "047185",
+                        "047035",
+                        "047003",
+                        "047031",
+                        "047177",
+                        "047061",
+                        "047175",
+                        "047181",
+                        "047099",
+                        "047055"
+                    ],
+                    "UGC": [
+                        "TNZ007",
+                        "TNZ008",
+                        "TNZ009",
+                        "TNZ010",
+                        "TNZ011",
+                        "TNZ025",
+                        "TNZ026",
+                        "TNZ027",
+                        "TNZ028",
+                        "TNZ029",
+                        "TNZ030",
+                        "TNZ031",
+                        "TNZ032",
+                        "TNZ033",
+                        "TNZ034",
+                        "TNZ057",
+                        "TNZ058",
+                        "TNZ059",
+                        "TNZ060",
+                        "TNZ061",
+                        "TNZ062",
+                        "TNZ063",
+                        "TNZ064",
+                        "TNZ065",
+                        "TNZ066",
+                        "TNZ075",
+                        "TNZ077",
+                        "TNZ078",
+                        "TNZ079",
+                        "TNZ080",
+                        "TNZ093",
+                        "TNZ094",
+                        "TNZ095"
+                    ]
+                },
+                "affectedZones": [
+                    "https://api.weather.gov/zones/forecast/TNZ007",
+                    "https://api.weather.gov/zones/forecast/TNZ008",
+                    "https://api.weather.gov/zones/forecast/TNZ009",
+                    "https://api.weather.gov/zones/forecast/TNZ010",
+                    "https://api.weather.gov/zones/forecast/TNZ011",
+                    "https://api.weather.gov/zones/forecast/TNZ025",
+                    "https://api.weather.gov/zones/forecast/TNZ026",
+                    "https://api.weather.gov/zones/forecast/TNZ027",
+                    "https://api.weather.gov/zones/forecast/TNZ028",
+                    "https://api.weather.gov/zones/forecast/TNZ029",
+                    "https://api.weather.gov/zones/forecast/TNZ030",
+                    "https://api.weather.gov/zones/forecast/TNZ031",
+                    "https://api.weather.gov/zones/forecast/TNZ032",
+                    "https://api.weather.gov/zones/forecast/TNZ033",
+                    "https://api.weather.gov/zones/forecast/TNZ034",
+                    "https://api.weather.gov/zones/forecast/TNZ057",
+                    "https://api.weather.gov/zones/forecast/TNZ058",
+                    "https://api.weather.gov/zones/forecast/TNZ059",
+                    "https://api.weather.gov/zones/forecast/TNZ060",
+                    "https://api.weather.gov/zones/forecast/TNZ061",
+                    "https://api.weather.gov/zones/forecast/TNZ062",
+                    "https://api.weather.gov/zones/forecast/TNZ063",
+                    "https://api.weather.gov/zones/forecast/TNZ064",
+                    "https://api.weather.gov/zones/forecast/TNZ065",
+                    "https://api.weather.gov/zones/forecast/TNZ066",
+                    "https://api.weather.gov/zones/forecast/TNZ075",
+                    "https://api.weather.gov/zones/forecast/TNZ077",
+                    "https://api.weather.gov/zones/forecast/TNZ078",
+                    "https://api.weather.gov/zones/forecast/TNZ079",
+                    "https://api.weather.gov/zones/forecast/TNZ080",
+                    "https://api.weather.gov/zones/forecast/TNZ093",
+                    "https://api.weather.gov/zones/forecast/TNZ094",
+                    "https://api.weather.gov/zones/forecast/TNZ095"
+                ],
+                "references": [
+                    {
+                        "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.6b3e5c3989e34e322539ec28eac7cdea580bba67.001.1",
+                        "identifier": "urn:oid:2.49.0.1.840.0.6b3e5c3989e34e322539ec28eac7cdea580bba67.001.1",
+                        "sender": "w-nws.webmaster@noaa.gov",
+                        "sent": "2026-12-06T02:06:00-06:00"
+                    }
+                ],
+                "sent": "2026-12-06T14:34:00-06:00",
+                "effective": "2026-12-06T14:34:00-06:00",
+                "onset": "2026-12-06T14:34:00-06:00",
+                "expires": "2026-12-07T00:00:00-06:00",
+                "ends": "2026-12-07T00:00:00-06:00",
+                "status": "Actual",
+                "messageType": "Update",
+                "category": "Met",
+                "severity": "Severe",
+                "certainty": "Possible",
+                "urgency": "Future",
+                "event": "Flood Watch",
+                "sender": "w-nws.webmaster@noaa.gov",
+                "senderName": "NWS Nashville TN",
+                "headline": "Flood Watch issued December 6 at 2:34PM CST until December 7 at 12:00AM CST by NWS Nashville TN",
+                "description": "* WHAT...Flooding caused by excessive rainfall continues to be\npossible.\n\n* WHERE...A portion of Middle Tennessee, including the following\ncounties, Bedford, Cannon, Cheatham, Clay, Coffee, Cumberland,\nDavidson, De Kalb, Dickson, Fentress, Giles, Grundy, Hickman,\nJackson, Lawrence, Lewis, Macon, Marshall, Maury, Overton, Pickett,\nPutnam, Robertson, Rutherford, Smith, Sumner, Trousdale, Van Buren,\nWarren, Wayne, White, Williamson and Wilson.\n\n* WHEN...Until midnight CST tonight.\n\n* IMPACTS...Excessive runoff may result in flooding of rivers,\ncreeks, streams, and other low-lying and flood-prone locations.\n\n* ADDITIONAL DETAILS...\n- http://www.weather.gov/safety/flood",
+                "instruction": "You should monitor later forecasts and be alert for possible Flood\nWarnings. Those living in areas prone to flooding should be prepared\nto take action should flooding develop.",
+                "response": "Prepare",
+                "note": null,
+                "parameters": {
+                    "AWIPSidentifier": [
+                        "FFAOHX"
+                    ],
+                    "WMOidentifier": [
+                        "WGUS64 KOHX 062034"
+                    ],
+                    "NWSheadline": [
+                        "FLOOD WATCH REMAINS IN EFFECT UNTIL MIDNIGHT CST TONIGHT"
+                    ],
+                    "BLOCKCHANNEL": [
+                        "EAS",
+                        "NWEM",
+                        "CMAS"
+                    ],
+                    "EAS-ORG": [
+                        "WXR"
+                    ],
+                    "VTEC": [
+                        "/O.CON.KOHX.FA.A.0007.000000T0000Z-261207T0600Z/"
+                    ],
+                    "eventEndingTime": [
+                        "2026-12-07T00:00:00-06:00"
+                    ],
+                    "expiredReferences": [
+                        "w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.ae5075a33d2db4bfc0f0437296748c455b4c995f.001.1,2026-12-05T17:51:00-06:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.5bde7e89beabcce46371e55432526dc18e5e8282.001.1,2026-12-05T06:35:00-06:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.1746a5adc42ca921e6fb82dffe0cedccd9bfb3ed.001.1,2026-12-04T17:28:00-06:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.ffed3b459d9898cfd8e8fcd0e5044c48256ac65c.001.1,2026-12-04T08:32:00-06:00"
+                    ]
+                },
+                "scope": "Public",
+                "code": "IPAWSv1.0",
+                "language": "en-US",
+                "web": "http://www.weather.gov",
+                "eventCode": {
+                    "SAME": [
+                        "FFA"
+                    ],
+                    "NationalWeatherService": [
+                        "FAA"
+                    ]
+                },
+                "replacedBy": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.84d465b4a42300b6f32cdb16d0065be4c05a04c0.001.1",
+                "replacedAt": "2026-12-06T17:27:00-06:00"
+            }
+        },
+        {
+            "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.6074600fd907d3e8031ad756070cb0767ce16422.001.1",
+            "type": "Feature",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            -87.22,
+                            35.58
+                        ],
+                        [
+                            -87.07,
+                            36.03
+                        ],
+                        [
+                            -87.05,
+                            36.05
+                        ],
+                        [
+                            -87.04,
+                            36.04
+                        ],
+                        [
+                            -87.04,
+                            36.06
+                        ],
+                        [
+                            -86.71,
+                            36.41
+                        ],
+                        [
+                            -86.7,
+                            36.41
+                        ],
+                        [
+                            -86.69,
+                            36.4
+                        ],
+                        [
+                            -86.69,
+                            36.42
+                        ],
+                        [
+                            -86.68,
+                            36.44
+                        ],
+                        [
+                            -86.65,
+                            36.47
+                        ],
+                        [
+                            -86.54,
+                            36.59
+                        ],
+                        [
+                            -85.93,
+                            36.58
+                        ],
+                        [
+                            -86.48,
+                            35.59
+                        ],
+                        [
+                            -87.22,
+                            35.58
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.6074600fd907d3e8031ad756070cb0767ce16422.001.1",
+                "@type": "wx:Alert",
+                "id": "urn:oid:2.49.0.1.840.0.6074600fd907d3e8031ad756070cb0767ce16422.001.1",
+                "areaDesc": "Bedford, TN; Davidson, TN; Macon, TN; Marshall, TN; Maury, TN; Rutherford, TN; Smith, TN; Sumner, TN; Trousdale, TN; Williamson, TN; Wilson, TN",
+                "geocode": {
+                    "SAME": [
+                        "047003",
+                        "047037",
+                        "047111",
+                        "047117",
+                        "047119",
+                        "047149",
+                        "047159",
+                        "047165",
+                        "047169",
+                        "047187",
+                        "047189"
+                    ],
+                    "UGC": [
+                        "TNC003",
+                        "TNC037",
+                        "TNC111",
+                        "TNC117",
+                        "TNC119",
+                        "TNC149",
+                        "TNC159",
+                        "TNC165",
+                        "TNC169",
+                        "TNC187",
+                        "TNC189"
+                    ]
+                },
+                "affectedZones": [
+                    "https://api.weather.gov/zones/county/TNC003",
+                    "https://api.weather.gov/zones/county/TNC037",
+                    "https://api.weather.gov/zones/county/TNC111",
+                    "https://api.weather.gov/zones/county/TNC117",
+                    "https://api.weather.gov/zones/county/TNC119",
+                    "https://api.weather.gov/zones/county/TNC149",
+                    "https://api.weather.gov/zones/county/TNC159",
+                    "https://api.weather.gov/zones/county/TNC165",
+                    "https://api.weather.gov/zones/county/TNC169",
+                    "https://api.weather.gov/zones/county/TNC187",
+                    "https://api.weather.gov/zones/county/TNC189"
+                ],
+                "references": [
+                    {
+                        "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.6b014c4fcb542460db8422733c876890d500c270.001.1",
+                        "identifier": "urn:oid:2.49.0.1.840.0.6b014c4fcb542460db8422733c876890d500c270.001.1",
+                        "sender": "w-nws.webmaster@noaa.gov",
+                        "sent": "2026-12-06T11:41:00-06:00"
+                    }
+                ],
+                "sent": "2026-12-06T13:20:00-06:00",
+                "effective": "2026-12-06T13:20:00-06:00",
+                "onset": "2026-12-06T13:20:00-06:00",
+                "expires": "2026-12-06T15:45:00-06:00",
+                "ends": "2026-12-06T15:45:00-06:00",
+                "status": "Actual",
+                "messageType": "Update",
+                "category": "Met",
+                "severity": "Severe",
+                "certainty": "Likely",
+                "urgency": "Immediate",
+                "event": "Flash Flood Warning",
+                "sender": "w-nws.webmaster@noaa.gov",
+                "senderName": "NWS Nashville TN",
+                "headline": "Flash Flood Warning issued December 6 at 1:20PM CST until December 6 at 3:45PM CST by NWS Nashville TN",
+                "description": "FFWOHX\n\nThe National Weather Service in Nashville has extended the\n\n* Flash Flood Warning for...\nNorthwestern Bedford County in Middle Tennessee...\nDavidson County in Middle Tennessee...\nSouthwestern Macon County in Middle Tennessee...\nNortheastern Marshall County in Middle Tennessee...\nCentral Maury County in Middle Tennessee...\nRutherford County in Middle Tennessee...\nNorthwestern Smith County in Middle Tennessee...\nSumner County in Middle Tennessee...\nTrousdale County in Middle Tennessee...\nWilliamson County in Middle Tennessee...\nWilson County in Middle Tennessee...\n\n* Until 345 PM CST.\n\n* At 120 PM CST, Moderate to heavy rain will continue to move through\nthe warned area this afternoon. Additional rainfall from these\nstorms, especially if they produce intense rainfall rates, may\ncause or exacerbate Flash Flooding in the warned area.\n\nHAZARD...Flash flooding caused by thunderstorms.\n\nSOURCE...Radar indicated.\n\nIMPACT...Flash flooding of small creeks and streams, urban areas,\nhighways, streets and underpasses as well as other poor\ndrainage and low-lying areas.\n\n* Some locations that will experience flash flooding include...\nMurfreesboro, Franklin, Columbia, Gallatin, Lebanon, Lafayette,\nNashville, Hartsville, Madison, Hendersonville, Smyrna, Brentwood,\nLa Vergne, Spring Hill, Mount Juliet, Goodlettsville, White House,\nMillersville, Nolensville and Forest Hills.\n\nThis includes the following highways...\nInterstate 40 between mile markers 193 and 246. Interstate 840\nbetween mile markers 13 and 76. Interstate 24 between mile markers 39\nand 83. Interstate 65 between mile markers 43 and 102.",
+                "instruction": "Turn around, don't drown when encountering flooded roads. Most flood\ndeaths occur in vehicles.",
+                "response": "Avoid",
+                "note": null,
+                "parameters": {
+                    "AWIPSidentifier": [
+                        "FFWOHX"
+                    ],
+                    "WMOidentifier": [
+                        "WGUS54 KOHX 061920"
+                    ],
+                    "flashFloodDetection": [
+                        "RADAR INDICATED"
+                    ],
+                    "BLOCKCHANNEL": [
+                        "EAS",
+                        "NWEM",
+                        "CMAS"
+                    ],
+                    "EAS-ORG": [
+                        "WXR"
+                    ],
+                    "VTEC": [
+                        "/O.EXT.KOHX.FF.W.0082.000000T0000Z-261206T2145Z/"
+                    ],
+                    "eventEndingTime": [
+                        "2026-12-06T15:45:00-06:00"
+                    ]
+                },
+                "scope": "Public",
+                "code": "IPAWSv1.0",
+                "language": "en-US",
+                "web": "http://www.weather.gov",
+                "eventCode": {
+                    "SAME": [
+                        "FFW"
+                    ],
+                    "NationalWeatherService": [
+                        "FFW"
+                    ]
+                },
+                "replacedBy": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.f621128fc804290a64a365f0f8e39bdb5ccd6815.001.1",
+                "replacedAt": "2026-12-06T18:29:00-06:00"
+            }
+        },
+        {
+            "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.6b014c4fcb542460db8422733c876890d500c270.001.1",
+            "type": "Feature",
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [
+                    [
+                        [
+                            -87.22,
+                            35.58
+                        ],
+                        [
+                            -87.07,
+                            36.03
+                        ],
+                        [
+                            -87.05,
+                            36.05
+                        ],
+                        [
+                            -87.04,
+                            36.04
+                        ],
+                        [
+                            -87.04,
+                            36.06
+                        ],
+                        [
+                            -86.71,
+                            36.41
+                        ],
+                        [
+                            -86.7,
+                            36.41
+                        ],
+                        [
+                            -86.69,
+                            36.4
+                        ],
+                        [
+                            -86.69,
+                            36.42
+                        ],
+                        [
+                            -86.68,
+                            36.44
+                        ],
+                        [
+                            -86.65,
+                            36.47
+                        ],
+                        [
+                            -86.54,
+                            36.59
+                        ],
+                        [
+                            -85.93,
+                            36.58
+                        ],
+                        [
+                            -86.48,
+                            35.59
+                        ],
+                        [
+                            -87.22,
+                            35.58
+                        ]
+                    ]
+                ]
+            },
+            "properties": {
+                "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.6b014c4fcb542460db8422733c876890d500c270.001.1",
+                "@type": "wx:Alert",
+                "id": "urn:oid:2.49.0.1.840.0.6b014c4fcb542460db8422733c876890d500c270.001.1",
+                "areaDesc": "Bedford, TN; Davidson, TN; Macon, TN; Marshall, TN; Maury, TN; Rutherford, TN; Smith, TN; Sumner, TN; Trousdale, TN; Williamson, TN; Wilson, TN",
+                "geocode": {
+                    "SAME": [
+                        "047003",
+                        "047037",
+                        "047111",
+                        "047117",
+                        "047119",
+                        "047149",
+                        "047159",
+                        "047165",
+                        "047169",
+                        "047187",
+                        "047189"
+                    ],
+                    "UGC": [
+                        "TNC003",
+                        "TNC037",
+                        "TNC111",
+                        "TNC117",
+                        "TNC119",
+                        "TNC149",
+                        "TNC159",
+                        "TNC165",
+                        "TNC169",
+                        "TNC187",
+                        "TNC189"
+                    ]
+                },
+                "affectedZones": [
+                    "https://api.weather.gov/zones/county/TNC003",
+                    "https://api.weather.gov/zones/county/TNC037",
+                    "https://api.weather.gov/zones/county/TNC111",
+                    "https://api.weather.gov/zones/county/TNC117",
+                    "https://api.weather.gov/zones/county/TNC119",
+                    "https://api.weather.gov/zones/county/TNC149",
+                    "https://api.weather.gov/zones/county/TNC159",
+                    "https://api.weather.gov/zones/county/TNC165",
+                    "https://api.weather.gov/zones/county/TNC169",
+                    "https://api.weather.gov/zones/county/TNC187",
+                    "https://api.weather.gov/zones/county/TNC189"
+                ],
+                "references": [],
+                "sent": "2026-12-06T11:41:00-06:00",
+                "effective": "2026-12-06T11:41:00-06:00",
+                "onset": "2026-12-06T11:41:00-06:00",
+                "expires": "2026-12-06T13:45:00-06:00",
+                "ends": "2026-12-06T13:45:00-06:00",
+                "status": "Actual",
+                "messageType": "Alert",
+                "category": "Met",
+                "severity": "Severe",
+                "certainty": "Likely",
+                "urgency": "Immediate",
+                "event": "Flash Flood Warning",
+                "sender": "w-nws.webmaster@noaa.gov",
+                "senderName": "NWS Nashville TN",
+                "headline": "Flash Flood Warning issued December 6 at 11:41AM CST until December 6 at 1:45PM CST by NWS Nashville TN",
+                "description": "FFWOHX\n\nThe National Weather Service in Nashville has issued a\n\n* Flash Flood Warning for...\nNorthwestern Bedford County in Middle Tennessee...\nDavidson County in Middle Tennessee...\nSouthwestern Macon County in Middle Tennessee...\nNortheastern Marshall County in Middle Tennessee...\nCentral Maury County in Middle Tennessee...\nRutherford County in Middle Tennessee...\nNorthwestern Smith County in Middle Tennessee...\nSumner County in Middle Tennessee...\nTrousdale County in Middle Tennessee...\nWilliamson County in Middle Tennessee...\nWilson County in Middle Tennessee...\n\n* Until 145 PM CST.\n\n* At 1141 AM CST, heavy rainfall has caused street flooding across\nparts of Metro Nashville and some area streams were rising out of\ntheir banks. Flash flooding will continue to impact some streets,\nstreams, and low lying areas through mid afternoon.\n\nHAZARD...Flash flooding caused by thunderstorms.\n\nSOURCE...Radar indicated.\n\nIMPACT...Flash flooding of small creeks and streams, urban areas,\nhighways, streets and underpasses as well as other poor\ndrainage and low-lying areas.\n\n* Some locations that will experience flash flooding include...\nMurfreesboro, Franklin, Columbia, Gallatin, Lebanon, Lafayette,\nNashville, Hartsville, Madison, Hendersonville, Smyrna, Brentwood,\nLa Vergne, Spring Hill, Mount Juliet, Goodlettsville, White House,\nMillersville, Nolensville and Forest Hills.\n\nThis includes the following highways...\nInterstate 40 between mile markers 193 and 246. Interstate 840\nbetween mile markers 13 and 76. Interstate 24 between mile markers 39\nand 83. Interstate 65 between mile markers 43 and 102.",
+                "instruction": "Turn around, don't drown when encountering flooded roads. Most flood\ndeaths occur in vehicles.",
+                "response": "Avoid",
+                "note": null,
+                "parameters": {
+                    "AWIPSidentifier": [
+                        "FFWOHX"
+                    ],
+                    "WMOidentifier": [
+                        "WGUS54 KOHX 061741"
+                    ],
+                    "flashFloodDetection": [
+                        "RADAR INDICATED"
+                    ],
+                    "BLOCKCHANNEL": [
+                        "EAS",
+                        "NWEM",
+                        "CMAS"
+                    ],
+                    "EAS-ORG": [
+                        "WXR"
+                    ],
+                    "VTEC": [
+                        "/O.NEW.KOHX.FF.W.0082.261206T1741Z-261206T1945Z/"
+                    ],
+                    "eventEndingTime": [
+                        "2026-12-06T13:45:00-06:00"
+                    ]
+                },
+                "scope": "Public",
+                "code": "IPAWSv1.0",
+                "language": "en-US",
+                "web": "http://www.weather.gov",
+                "eventCode": {
+                    "SAME": [
+                        "FFW"
+                    ],
+                    "NationalWeatherService": [
+                        "FFW"
+                    ]
+                },
+                "replacedBy": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.f621128fc804290a64a365f0f8e39bdb5ccd6815.001.1",
+                "replacedAt": "2026-12-06T18:29:00-06:00"
+            }
+        },
+        {
+            "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.6b3e5c3989e34e322539ec28eac7cdea580bba67.001.1",
+            "type": "Feature",
+            "geometry": null,
+            "properties": {
+                "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.6b3e5c3989e34e322539ec28eac7cdea580bba67.001.1",
+                "@type": "wx:Alert",
+                "id": "urn:oid:2.49.0.1.840.0.6b3e5c3989e34e322539ec28eac7cdea580bba67.001.1",
+                "areaDesc": "Stewart; Montgomery; Robertson; Sumner; Macon; Clay; Pickett; Houston; Humphreys; Dickson; Cheatham; Davidson; Wilson; Trousdale; Smith; Jackson; Putnam; Overton; Fentress; Perry; Hickman; Lewis; Williamson; Maury; Marshall; Rutherford; Cannon; De Kalb; White; Cumberland; Bedford; Coffee; Warren; Grundy; Van Buren; Wayne; Lawrence; Giles",
+                "geocode": {
+                    "SAME": [
+                        "047161",
+                        "047125",
+                        "047147",
+                        "047165",
+                        "047111",
+                        "047027",
+                        "047137",
+                        "047083",
+                        "047085",
+                        "047043",
+                        "047021",
+                        "047037",
+                        "047189",
+                        "047169",
+                        "047159",
+                        "047087",
+                        "047141",
+                        "047133",
+                        "047049",
+                        "047135",
+                        "047081",
+                        "047101",
+                        "047187",
+                        "047119",
+                        "047117",
+                        "047149",
+                        "047015",
+                        "047041",
+                        "047185",
+                        "047035",
+                        "047003",
+                        "047031",
+                        "047177",
+                        "047061",
+                        "047175",
+                        "047181",
+                        "047099",
+                        "047055"
+                    ],
+                    "UGC": [
+                        "TNZ005",
+                        "TNZ006",
+                        "TNZ007",
+                        "TNZ008",
+                        "TNZ009",
+                        "TNZ010",
+                        "TNZ011",
+                        "TNZ023",
+                        "TNZ024",
+                        "TNZ025",
+                        "TNZ026",
+                        "TNZ027",
+                        "TNZ028",
+                        "TNZ029",
+                        "TNZ030",
+                        "TNZ031",
+                        "TNZ032",
+                        "TNZ033",
+                        "TNZ034",
+                        "TNZ056",
+                        "TNZ057",
+                        "TNZ058",
+                        "TNZ059",
+                        "TNZ060",
+                        "TNZ061",
+                        "TNZ062",
+                        "TNZ063",
+                        "TNZ064",
+                        "TNZ065",
+                        "TNZ066",
+                        "TNZ075",
+                        "TNZ077",
+                        "TNZ078",
+                        "TNZ079",
+                        "TNZ080",
+                        "TNZ093",
+                        "TNZ094",
+                        "TNZ095"
+                    ]
+                },
+                "affectedZones": [
+                    "https://api.weather.gov/zones/forecast/TNZ005",
+                    "https://api.weather.gov/zones/forecast/TNZ006",
+                    "https://api.weather.gov/zones/forecast/TNZ007",
+                    "https://api.weather.gov/zones/forecast/TNZ008",
+                    "https://api.weather.gov/zones/forecast/TNZ009",
+                    "https://api.weather.gov/zones/forecast/TNZ010",
+                    "https://api.weather.gov/zones/forecast/TNZ011",
+                    "https://api.weather.gov/zones/forecast/TNZ023",
+                    "https://api.weather.gov/zones/forecast/TNZ024",
+                    "https://api.weather.gov/zones/forecast/TNZ025",
+                    "https://api.weather.gov/zones/forecast/TNZ026",
+                    "https://api.weather.gov/zones/forecast/TNZ027",
+                    "https://api.weather.gov/zones/forecast/TNZ028",
+                    "https://api.weather.gov/zones/forecast/TNZ029",
+                    "https://api.weather.gov/zones/forecast/TNZ030",
+                    "https://api.weather.gov/zones/forecast/TNZ031",
+                    "https://api.weather.gov/zones/forecast/TNZ032",
+                    "https://api.weather.gov/zones/forecast/TNZ033",
+                    "https://api.weather.gov/zones/forecast/TNZ034",
+                    "https://api.weather.gov/zones/forecast/TNZ056",
+                    "https://api.weather.gov/zones/forecast/TNZ057",
+                    "https://api.weather.gov/zones/forecast/TNZ058",
+                    "https://api.weather.gov/zones/forecast/TNZ059",
+                    "https://api.weather.gov/zones/forecast/TNZ060",
+                    "https://api.weather.gov/zones/forecast/TNZ061",
+                    "https://api.weather.gov/zones/forecast/TNZ062",
+                    "https://api.weather.gov/zones/forecast/TNZ063",
+                    "https://api.weather.gov/zones/forecast/TNZ064",
+                    "https://api.weather.gov/zones/forecast/TNZ065",
+                    "https://api.weather.gov/zones/forecast/TNZ066",
+                    "https://api.weather.gov/zones/forecast/TNZ075",
+                    "https://api.weather.gov/zones/forecast/TNZ077",
+                    "https://api.weather.gov/zones/forecast/TNZ078",
+                    "https://api.weather.gov/zones/forecast/TNZ079",
+                    "https://api.weather.gov/zones/forecast/TNZ080",
+                    "https://api.weather.gov/zones/forecast/TNZ093",
+                    "https://api.weather.gov/zones/forecast/TNZ094",
+                    "https://api.weather.gov/zones/forecast/TNZ095"
+                ],
+                "references": [],
+                "sent": "2026-12-06T02:06:00-06:00",
+                "effective": "2026-12-06T02:06:00-06:00",
+                "onset": "2026-12-06T06:00:00-06:00",
+                "expires": "2026-12-06T15:00:00-06:00",
+                "ends": "2026-12-07T00:00:00-06:00",
+                "status": "Actual",
+                "messageType": "Alert",
+                "category": "Met",
+                "severity": "Severe",
+                "certainty": "Possible",
+                "urgency": "Future",
+                "event": "Flood Watch",
+                "sender": "w-nws.webmaster@noaa.gov",
+                "senderName": "NWS Nashville TN",
+                "headline": "Flood Watch issued December 6 at 2:06AM CST until December 7 at 12:00AM CST by NWS Nashville TN",
+                "description": "* WHAT...Flooding caused by excessive rainfall continues to be\npossible.\n\n* WHERE...A portion of Middle Tennessee, including the following\ncounties, Bedford, Cannon, Cheatham, Clay, Coffee, Cumberland,\nDavidson, De Kalb, Dickson, Fentress, Giles, Grundy, Hickman,\nHouston, Humphreys, Jackson, Lawrence, Lewis, Macon, Marshall,\nMaury, Montgomery, Overton, Perry, Pickett, Putnam, Robertson,\nRutherford, Smith, Stewart, Sumner, Trousdale, Van Buren, Warren,\nWayne, White, Williamson and Wilson.\n\n* WHEN...From 6 AM CST this morning through this evening.\n\n* IMPACTS...Excessive runoff may result in flooding of rivers,\ncreeks, streams, and other low-lying and flood-prone locations.\n\n* ADDITIONAL DETAILS...\n- http://www.weather.gov/safety/flood",
+                "instruction": "You should monitor later forecasts and be alert for possible Flood\nWarnings. Those living in areas prone to flooding should be prepared\nto take action should flooding develop.",
+                "response": "Prepare",
+                "note": null,
+                "parameters": {
+                    "AWIPSidentifier": [
+                        "FFAOHX"
+                    ],
+                    "WMOidentifier": [
+                        "WGUS64 KOHX 060806"
+                    ],
+                    "NWSheadline": [
+                        "FLOOD WATCH REMAINS IN EFFECT FROM 6 AM CST THIS MORNING THROUGH THIS EVENING"
+                    ],
+                    "BLOCKCHANNEL": [
+                        "EAS",
+                        "NWEM",
+                        "CMAS"
+                    ],
+                    "EAS-ORG": [
+                        "WXR"
+                    ],
+                    "VTEC": [
+                        "/O.CON.KOHX.FA.A.0007.261206T1200Z-261207T0600Z/"
+                    ],
+                    "eventEndingTime": [
+                        "2026-12-07T00:00:00-06:00"
+                    ],
+                    "expiredReferences": [
+                        "w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.ae5075a33d2db4bfc0f0437296748c455b4c995f.001.1,2026-12-05T17:51:00-06:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.5bde7e89beabcce46371e55432526dc18e5e8282.001.1,2026-12-05T06:35:00-06:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.1746a5adc42ca921e6fb82dffe0cedccd9bfb3ed.001.1,2026-12-04T17:28:00-06:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.ffed3b459d9898cfd8e8fcd0e5044c48256ac65c.001.1,2026-12-04T08:32:00-06:00"
+                    ]
+                },
+                "scope": "Public",
+                "code": "IPAWSv1.0",
+                "language": "en-US",
+                "web": "http://www.weather.gov",
+                "eventCode": {
+                    "SAME": [
+                        "FFA"
+                    ],
+                    "NationalWeatherService": [
+                        "FAA"
+                    ]
+                },
+                "replacedBy": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.84d465b4a42300b6f32cdb16d0065be4c05a04c0.001.1",
+                "replacedAt": "2026-12-06T17:27:00-06:00"
+            }
+        }
+    ],
+    "title": "Watches, warnings, and advisories issued between Sun, Dec 6, 2026 12:00:00 AM +0000 and Mon, Dec 7, 2026 12:00:00 PM +0000 for 36.19 N, 86.52 W",
+    "updated": "2026-12-07T00:29:59+00:00",
+    "pagination": {
+        "next": "https://api.weather.gov/alerts?point=36.19,-86.52&start=2026-12-06T00:00:00Z&end=2026-12-07T12:00:00Z&limit=500&cursor=eyJ0IjoxNzk2NTQ0MzYwLCJpIjoidXJuOm9pZDoyLjQ5LjAuMS44NDAuMC42YjNlNWMzOTg5ZTM0ZTMyMjUzOWVjMjhlYWM3Y2RlYTU4MGJiYTY3LjAwMS4xIn0%3D"
+    }
+}

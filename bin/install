@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Install (or upgrade) the plugin into Omarchy's plugin folder. Runtime files only.
+# The previous install, if any, is kept (not deleted) under the plugin's state folder.
+# Afterwards run: omarchy restart shell
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ID="shaggyrs6.weather-sentry"
+PLUGINS="${OMARCHY_PLUGINS_DIR:-$HOME/.config/omarchy/plugins}"
+TARGET="$PLUGINS/$ID"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/weather-sentry"
+
+cd "$ROOT"
+./bin/test >/dev/null || { echo "bin/test failed; not installing" >&2; exit 1; }
+
+STAGE="$(mktemp -d "$(dirname "$PLUGINS")/.$ID.install-XXXXXX")"   # outside the scanned folder
+trap 'rm -rf "$STAGE"' EXIT
+mkdir -p "$STAGE/tests/fixtures"
+cp -r manifest.json ./*.qml UiSafe.js i18n worker rules README.md LICENSE NOTICES.md "$STAGE/"
+cp -r tests/fixtures/2026-12-06 "$STAGE/tests/fixtures/"   # demo mode replays it
+find "$STAGE" -name __pycache__ -prune -exec rm -rf {} +
+find "$STAGE" -type d -exec chmod 700 {} +
+find "$STAGE" -type f -exec chmod 600 {} +
+omarchy-plugin-validate "$STAGE"
+
+if [ -e "$TARGET" ]; then
+  mkdir -p -m 700 "$STATE"
+  rm -rf "$STATE/previous-install"
+  mv "$TARGET" "$STATE/previous-install"
+  echo "previous install kept in $STATE/previous-install"
+fi
+mv "$STAGE" "$TARGET"
+trap - EXIT
+chmod 700 "$TARGET"
+echo "installed $(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$TARGET/manifest.json") to $TARGET"
+echo "next: omarchy restart shell"

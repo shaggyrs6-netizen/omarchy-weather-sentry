@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Swap back to the install kept by the last ./bin/install. Nothing is deleted: the version
+# being rolled back is kept as rolled-back-install in the state folder.
+# Afterwards run: omarchy restart shell
+set -euo pipefail
+ID="shaggyrs6.weather-sentry"
+PLUGINS="${OMARCHY_PLUGINS_DIR:-$HOME/.config/omarchy/plugins}"
+TARGET="$PLUGINS/$ID"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/weather-sentry"
+PREV="$STATE/previous-install"
+
+[ -d "$PREV" ] || { echo "no previous install in $PREV" >&2; exit 1; }
+omarchy-plugin-validate "$PREV"
+version() { python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$1/manifest.json"; }
+from="$( [ -d "$TARGET" ] && version "$TARGET" || echo none )"
+to="$(version "$PREV")"
+if [ -d "$TARGET" ]; then
+  rm -rf "$STATE/rolled-back-install"
+  mv "$TARGET" "$STATE/rolled-back-install"
+fi
+mv "$PREV" "$TARGET"
+echo "rolled back $from -> $to; $from kept in $STATE/rolled-back-install"
+echo "next: omarchy restart shell"

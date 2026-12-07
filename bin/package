@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Build the source archive and SHA256SUMS in dist/. Runs the tests first.
+# CLAUDE.md (private working notes) and dist/ are left out.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+./bin/test >/dev/null
+VERSION="$(python3 -c 'import json;print(json.load(open("manifest.json"))["version"])')"
+NAME="omarchy-weather-sentry-$VERSION"
+mkdir -p dist
+STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"' EXIT
+mkdir "$STAGE/$NAME"
+tar -c --exclude=./dist --exclude=./CLAUDE.md --exclude='./HANDOFF-*.md' --exclude='__pycache__' --exclude='*.pyc' --exclude=./.git . \
+  | tar -x -C "$STAGE/$NAME"
+tar -C "$STAGE" --sort=name --owner=0 --group=0 --numeric-owner --mtime='2026-12-07 00:00Z' \
+  -czf "dist/$NAME.tar.gz" "$NAME"
+(cd dist && sha256sum "$NAME.tar.gz" > SHA256SUMS)
+cat dist/SHA256SUMS
+echo "files: $(tar -tzf "dist/$NAME.tar.gz" | grep -vc '/$')"

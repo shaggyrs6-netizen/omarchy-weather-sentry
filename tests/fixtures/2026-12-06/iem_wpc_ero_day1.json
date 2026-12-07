@@ -1,0 +1,10 @@
+[
+  {
+    "day": 1,
+    "utc_issue": "2026-12-06T12:00:00Z",
+    "utc_expire": "2026-12-07T12:00:00Z",
+    "utc_product_issue": "2026-12-06T08:05:00Z",
+    "threshold": "SLGT",
+    "category": "CATEGORICAL"
+  }
+]

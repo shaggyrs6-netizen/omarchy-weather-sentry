@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Isolated Qt test of the bar pill and panel. Exit 0 = passed.
+# Uses the 6 December 2026 replay; never runs the worker, touches the network or home state.
+# Screenshots go to screenshots/ (or $WS_TEST_SCREENSHOTS).
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PREVIEW="$(mktemp -d "${TMPDIR:-/tmp}/weather-sentry-gui-XXXXXX")"
+trap 'rm -rf "$PREVIEW"' EXIT
+for module in Commons Ui services; do
+  ln -s "/usr/share/omarchy/shell/$module" "$PREVIEW/$module"
+done
+ln -s "$ROOT" "$PREVIEW/Sentry"
+cp "$ROOT/tests/gui.qml" "$PREVIEW/shell.qml"
+export WS_TEST_SCREENSHOTS="${WS_TEST_SCREENSHOTS:-$ROOT/screenshots}"
+export WS_TEST_LOCATION_STATE="$PREVIEW/location-state"
+mkdir -p "$WS_TEST_SCREENSHOTS"
+WS_TEST_DEMO="$(python3 -B "$ROOT/worker/sentry.py" demo)"
+export WS_TEST_DEMO
+timeout 60 qs --path "$PREVIEW/shell.qml" > "$PREVIEW/result.log" 2>&1 || true
+if grep -q 'REGRESSION PASS:' "$PREVIEW/result.log" && ! grep -qE 'REGRESSION FAIL|FAIL!|ERROR|TypeError|ReferenceError' "$PREVIEW/result.log"; then
+  grep -E 'PASS|Totals' "$PREVIEW/result.log" | sed 's/\x1b\[[0-9;]*m//g'
+  echo "screenshots: $(ls "$WS_TEST_SCREENSHOTS" | wc -l) in $WS_TEST_SCREENSHOTS"
+  exit 0
+fi
+sed 's/\x1b\[[0-9;]*m//g' "$PREVIEW/result.log" | grep -vE '^ *INFO|portal' | tail -40
+echo "GUI test FAILED"
+exit 1

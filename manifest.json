@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "id": "shaggyrs6.weather-sentry",
+  "name": "Omarchy Weather Sentry",
+  "version": "0.3.0",
+  "author": "Lee",
+  "license": "MIT",
+  "description": "Official NWS alerts for up to three saved US locations, first and word for word, then SPC and WPC outlooks and the atmospheric ingredients behind them in plain English. Not a replacement for NOAA Weather Radio or Wireless Emergency Alerts.",
+  "kinds": [
+    "service",
+    "bar-widget"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "service": "Service.qml",
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Omarchy Weather Sentry",
+    "description": "The highest active NWS alert across your saved locations, else today's SPC outlook, else a quiet icon. Click for the panel.",
+    "category": "Information",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": {
+      "demoMode": false,
+      "units": "us",
+      "notifyWarnings": true,
+      "notifyWatches": true
+    },
+    "schema": [
+      {
+        "key": "units",
+        "type": "enum",
+        "label": "Units",
+        "description": "US: mph, inches, feet. Metric: km/h, mm, metres. J/kg and °C/km stay as they are.",
+        "options": [
+          "us",
+          "metric"
+        ],
+        "defaultValue": "us"
+      },
+      {
+        "key": "notifyWarnings",
+        "type": "boolean",
+        "label": "Notify NWS warnings",
+        "description": "A desktop notification for each new or updated NWS warning at a saved location. Sent once; never repeated on restart.",
+        "defaultValue": true
+      },
+      {
+        "key": "notifyWatches",
+        "type": "boolean",
+        "label": "Notify NWS watches",
+        "description": "A desktop notification for each new or updated NWS watch at a saved location. Advisories, statements and outlooks never notify.",
+        "defaultValue": true
+      },
+      {
+        "key": "demoMode",
+        "type": "boolean",
+        "label": "Demonstration mode",
+        "description": "Replay of 6 December 2026 for Mount Juliet from saved test data. No network requests.",
+        "defaultValue": false
+      }
+    ]
+  }
+}

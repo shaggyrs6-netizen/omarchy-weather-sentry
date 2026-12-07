@@ -1,0 +1,266 @@
+import QtQuick
+import QtTest
+import Quickshell
+import qs.Commons as Commons
+import "Sentry" as Sentry
+
+// Isolated Qt test: the real Service, BarWidget and SentryPanel fed the 6 December
+// replay snapshot. No worker runs and nothing touches the network or home state.
+ShellRoot {
+    Sentry.Service { id: svc; workerEnabled: false }
+    QtObject {
+        id: mockBar
+        property var shell: QtObject { function serviceFor(name) { return svc } }
+        property bool indicatorItemsRevealed: true
+        property bool foregroundAnimationEnabled: true
+        property string position: "top"
+        property bool vertical: false
+        property int barSize: 32
+        property string fontFamily: Commons.Style.font.family
+        property color barForeground: Commons.Color.foreground
+        property color urgent: Commons.Color.urgent
+        property var activePopout: null
+        function requestPopout(owner) { activePopout = owner }
+        function releasePopout(owner) { activePopout = null }
+        function hideTooltip(owner) {}
+        function showTooltip(owner, text) {}
+    }
+    FloatingWindow {
+        id: barWin
+        visible: true
+        implicitWidth: 420; implicitHeight: 48
+        title: "Omarchy Weather Sentry bar test"
+        color: Commons.Color.background
+        Rectangle { id: barStrip; width: widget.width + 20; height: 48; color: Commons.Color.background
+            Sentry.BarWidget { id: widget; x: 10; y: 8; bar: mockBar; settings: ({demoMode: false}) }
+        }
+    }
+    FloatingWindow {
+        id: panelWin
+        visible: true
+        implicitWidth: 460; implicitHeight: Math.min(4000, panel.implicitHeight + 40)
+        title: "Omarchy Weather Sentry panel test"
+        color: Commons.Color.popups.background
+        Rectangle { id: panelBg; width: 460; height: panel.implicitHeight + 40; color: Commons.Color.popups.background
+            Sentry.SentryPanel {
+                id: panel
+                x: 20; y: 20; width: 420
+                snapshot: svc.data
+                now: svc.now
+                stalled: svc.stalled
+                helperPath: svc.helper
+                stateDirectory: Quickshell.env("WS_TEST_LOCATION_STATE")
+            }
+        }
+    }
+
+    TestCase {
+        name: "WeatherSentryPanel"
+        when: barWin.visible && panelWin.visible
+
+        readonly property var demo: JSON.parse(Quickshell.env("WS_TEST_DEMO"))
+        readonly property string shots: Quickshell.env("WS_TEST_SCREENSHOTS") || ""
+
+        function capture(item, name) {
+            if (!shots) return
+            var saved = false
+            wait(400)   // let colour fades finish
+            verify(item.grabToImage(function(image) { saved = image.saveToFile(shots + "/" + name + ".png") }))
+            tryVerify(function() { return saved }, 3000)
+        }
+        function load(snap) {
+            svc.now = snap.generatedAt + 30
+            verify(svc.apply(JSON.stringify(snap)))
+        }
+        function clone(v) { return JSON.parse(JSON.stringify(v)) }
+        function texts(parent, name) {
+            var out = []
+            function walk(item) {
+                if (!item) return
+                if (item.objectName === name && item.visible) out.push(item.text)
+                var kids = item.children || []
+                for (var i = 0; i < kids.length; i++) walk(kids[i])
+            }
+            walk(parent)
+            return out
+        }
+        function sceneY(item) { return item.mapToItem(null, 0, 0).y }
+
+        function step1_alert_pill_and_panel() {
+            load(demo)
+            var label = findChild(widget, "pillLabel")
+            compare(label.text, "Flash Flood Warning · Mount Juliet")
+            compare(String(label.color), String(Commons.Color.urgent))
+            compare(label.textFormat, Text.PlainText)
+            capture(barStrip, "bar-warning")
+
+            mouseClick(widget, widget.width / 2, widget.height / 2, Qt.LeftButton)
+            verify(widget.opened)
+            mouseClick(widget, widget.width / 2, widget.height / 2, Qt.LeftButton)
+            verify(!widget.opened)
+
+            // Alerts first, verbatim, in NWS order.
+            var events = texts(panel, "alertEvent")
+            compare(events, ["Flash Flood Warning", "Flood Watch"])
+            var headlines = texts(panel, "alertHeadline")
+            compare(headlines[0], demo.locations[0].alerts.data.alerts[0].headline)
+            var alertsY = sceneY(findChild(panel, "alertsSection"))
+            verify(alertsY < sceneY(findChild(panel, "outlookSection")))
+            verify(alertsY < sceneY(findChild(panel, "hazard_tornado")))
+            verify(findChild(panel, "demoBanner").visible)
+
+            // Outlooks verbatim; missing days say so.
+            compare(findChild(panel, "outlookDay1").text, "Slight Risk")
+            compare(findChild(panel, "outlookDay2").text, "Not available")
+            compare(findChild(panel, "outlookWpc").text, "SLGT")
+
+            // Hazard cards: official line, sentences from the rule table, age stamp.
+            var tornado = findChild(panel, "hazard_tornado")
+            compare(findChild(tornado, "officialLine").text,
+                    "SPC day 1 outlook: 2% Tornado Risk · Tornado Conditional Intensity Group 1 Risk")
+            compare(texts(tornado, "sentence"), demo.locations[0].ingredients.hazards[0].sentences)
+            verify(texts(tornado, "sentence").length > 0)
+            verify(/^Updated /.test(findChild(tornado, "ageStamp").text))
+            compare(texts(panel, "timelineMark").length, demo.locations[0].ingredients.timeline.marks.length)
+            compare(findChild(panel, "outlookLegend").text, "Shaded: SPC day 1 outlook valid 10:30 AM to 6 AM")
+            verify(findChild(panel, "disclaimer").text.indexOf("NOAA Weather Radio") >= 0)
+            capture(panelBg, "panel-mount-juliet")
+
+            // Full alert text on request.
+            var toggle = findChild(panel, "alertToggle")
+            verify(!findChild(panel, "alertDescription").visible)
+            mouseClick(toggle)
+            verify(findChild(panel, "alertDescription").visible)
+            compare(findChild(panel, "alertDescription").text, demo.locations[0].alerts.data.alerts[0].description)
+            mouseClick(toggle)
+        }
+
+        function step2_other_location_shows_missing_layers() {
+            load(demo)
+            panel.selectedId = "nashville"
+            var status = findChild(panel, "alertsStatus")
+            verify(status.visible)
+            compare(status.text, "NWS alerts are not available for Nashville. Check weather.gov or local media.")
+            compare(texts(panel, "alertEvent"), [])
+            compare(texts(findChild(panel, "hazard_tornado"), "sentence"), [])
+            compare(findChild(panel, "outlookDay1").text, "Slight Risk")
+            capture(panelBg, "panel-nashville-missing-data")
+            panel.selectedId = ""
+        }
+
+        function step3_pill_states() {
+            var label = findChild(widget, "pillLabel")
+            var s = clone(demo)
+            s.pill = {kind: "outlook", level: "outlook", text: "Enhanced Risk", locationId: "knoxville", locationName: "Knoxville"}
+            load(s)
+            compare(label.text, "Enhanced Risk · Knoxville")
+            compare(String(label.color), String(Commons.Color.foreground))
+            capture(barStrip, "bar-outlook")
+
+            s.pill = {kind: "alert", level: "watch", text: "Tornado Watch", locationId: "home", locationName: "Mount Juliet"}
+            load(s)
+            compare(String(label.color), String(Commons.Color.warning))
+            capture(barStrip, "bar-watch")
+
+            s.pill = {kind: "quiet", outlookMissing: false}
+            load(s)
+            verify(!label.visible)
+            capture(barStrip, "bar-quiet")
+
+            s.pill = {kind: "nodata", locationId: "nashville", locationName: "Nashville"}
+            load(s)
+            compare(label.text, "No alert data")
+            compare(String(label.color), String(Commons.Color.warning))
+            capture(barStrip, "bar-nodata")
+        }
+
+        function step4_stalled_worker_never_reads_as_current() {
+            load(demo)
+            svc.now = demo.generatedAt + 901
+            compare(svc.pill.kind, "nodata")
+            compare(findChild(widget, "pillLabel").text, "No alert data")
+        }
+
+        function step5_markup_is_never_rendered() {
+            var s = clone(demo)
+            var evil = "<img src='https://example.invalid/t.png'><b>Tornado Warning</b>"
+            s.locations[0].alerts.data.alerts[0].headline = evil
+            s.locations[0].alerts.data.alerts[0].event = evil
+            s.pill = {kind: "alert", level: "warning", text: evil, locationId: "home", locationName: "<i>Home</i>"}
+            load(s)
+            var label = findChild(widget, "pillLabel")
+            verify(label.text.indexOf("<") < 0)
+            verify(widget.tooltip.indexOf("<") < 0)
+            var headline = findChild(panel, "alertHeadline")
+            compare(headline.text, evil)                 // shown literally, word for word
+            compare(headline.textFormat, Text.PlainText)
+            compare(findChild(panel, "alertEvent").textFormat, Text.PlainText)
+            // Unrecognised event type: no warning colour from markup tricks.
+            compare(String(findChild(panel, "alertEvent").color), String(Commons.Color.popups.text))
+        }
+
+        function step6_configure_and_bad_input() {
+            load({schema: 2, state: "configure", generatedAt: demo.generatedAt, locations: [],
+                  pill: {kind: "configure"}, disclaimer: demo.disclaimer, notify: []})
+            compare(findChild(widget, "pillLabel").text, "Set a location")
+            verify(findChild(panel, "configureHelp").visible)
+            capture(panelBg, "panel-configure")
+            verify(!svc.apply("not json"))
+            verify(!svc.apply(JSON.stringify({schema: 1, state: "ok"})))
+            verify(!svc.apply(JSON.stringify({schema: 2, state: "ok", generatedAt: 1, pill: {kind: "quiet"},
+                                              locations: [{}, {}, {}, {}]})))
+            compare(svc.data.state, "configure")         // bad lines change nothing
+
+        }
+
+        function step7_settings_reach_the_worker() {
+            compare(svc.units, "us")
+            verify(svc.command.indexOf("--no-notify-warnings") < 0 && svc.command.indexOf("--no-notify-watches") < 0)
+            svc.settings = {units: "metric", notifyWarnings: true, notifyWatches: false}
+            compare(svc.command.slice(-3).join(" "), "--units metric --no-notify-watches")
+            svc.settings = {units: "<b>imperial</b>", notifyWarnings: "no"}   // junk falls back to defaults
+            compare(svc.units, "us")
+            verify(svc.notifyWarnings)
+            svc.settings = {demoMode: true, notifyWarnings: false}
+            verify(svc.command.indexOf("demo") >= 0)
+            verify(svc.command.indexOf("--no-notify-warnings") < 0)      // demo never notifies anyway
+            svc.settings = null
+        }
+
+        function step8_search_and_save_location() {
+            var query = findChild(panel, "locationQuery")
+            query.text = "Springfield, IL"
+            query.forceActiveFocus()
+            keyClick(Qt.Key_Return)
+            tryVerify(function() { return !!findChild(panel, "locationMatch") }, 5000)
+            var match = findChild(panel, "locationMatch")
+            compare(match.text, "Springfield, IL")
+            mouseClick(match, match.width / 2, match.height / 2)
+            var status = findChild(panel, "locationStatus")
+            tryVerify(function() { return status.text.indexOf("Location saved") === 0 }, 5000)
+            query.text = "08540"
+            findChild(panel, "locationSearch").clicked()
+            tryVerify(function() {
+                var item = findChild(panel, "locationMatch")
+                return item && item.text === "ZIP 08540"
+            }, 5000)
+            capture(panelBg, "panel-location-zip")
+        }
+
+        // One driver so a failed check (which throws) stops the run before PASS prints.
+        function test_all() {
+            var steps = [step1_alert_pill_and_panel, step2_other_location_shows_missing_layers,
+                         step3_pill_states, step4_stalled_worker_never_reads_as_current,
+                         step5_markup_is_never_rendered, step7_settings_reach_the_worker,
+                         step6_configure_and_bad_input, step8_search_and_save_location]
+            var done = 0
+            try {
+                for (var i = 0; i < steps.length; i++) { steps[i](); done++ }
+                console.log("REGRESSION PASS: " + done + " steps: pill states, alerts-first panel, verbatim text, missing data, markup safety, settings, place search and save")
+            } catch (error) {
+                console.error("REGRESSION FAIL in step " + (done + 1) + ": " + error + "\n" + error.stack)
+            }
+            Qt.callLater(Qt.quit)
+        }
+    }
+}

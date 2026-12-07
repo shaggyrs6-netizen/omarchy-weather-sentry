@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Release checks on the exact archive, in an isolated folder. Never touches the real install
+# or state. Usage: bin/release-check dist/omarchy-weather-sentry-X.Y.Z.tar.gz [--from OLD_INSTALL]
+#   --from: an older installed plugin folder, for the upgrade and rollback checks.
+set -euo pipefail
+ARCHIVE="$(realpath "$1")"; shift
+FROM=""
+[ "${1:-}" = "--from" ] && FROM="$(realpath "$2")"
+ID="shaggyrs6.weather-sentry"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/ws-release-check-XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+pass() { echo "PASS: $*"; }
+fail() { echo "FAIL: $*" >&2; exit 1; }
+version() { python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["version"])' "$1/manifest.json"; }
+state_hash() { (cd "$STATE" && find . -path ./previous-install -prune -o -path ./rolled-back-install -prune \
+  -o -type f -print0 | sort -z | xargs -0 sha256sum) | sha256sum | cut -c1-16; }
+
+# 1. The archive itself
+(cd "$(dirname "$ARCHIVE")" && sha256sum -c SHA256SUMS >/dev/null) && pass "SHA256SUMS matches archive"
+tar -xzf "$ARCHIVE" -C "$WORK"
+SRC="$(find "$WORK" -mindepth 1 -maxdepth 1 -type d | head -1)"
+NEW="$(version "$SRC")"
+for f in README.md LICENSE NOTICES.md manifest.json bin/install bin/rollback worker/sentry.py; do
+  [ -e "$SRC/$f" ] || fail "archive is missing $f"
+done
+[ ! -e "$SRC/CLAUDE.md" ] && ! ls "$SRC"/HANDOFF-*.md >/dev/null 2>&1 || fail "archive contains private notes"
+pass "archive $NEW has README, LICENSE, NOTICES and no private notes"
+(cd "$SRC" && ./bin/test >/dev/null 2>&1) || fail "bin/test in archive"
+pass "bin/test passes in the archive ($(cd "$SRC" && python3 -m unittest discover -s tests -p 'test_*.py' 2>&1 | grep -o 'Ran [0-9]* tests'))"
+(cd "$SRC" && WS_TEST_SCREENSHOTS="$WORK/shots" ./bin/test-gui >/dev/null 2>&1) || fail "bin/test-gui in archive"
+pass "bin/test-gui passes in the archive"
+
+# 2. Clean install into an isolated plugins and state folder
+export OMARCHY_PLUGINS_DIR="$WORK/plugins" XDG_STATE_HOME="$WORK/state"
+STATE="$XDG_STATE_HOME/weather-sentry"
+mkdir -p "$OMARCHY_PLUGINS_DIR"
+(cd "$SRC" && ./bin/install >/dev/null 2>&1) || fail "clean install"
+INST="$OMARCHY_PLUGINS_DIR/$ID"
+omarchy-plugin-validate "$INST" >/dev/null || fail "installed plugin does not validate"
+[ "$(version "$INST")" = "$NEW" ] || fail "installed version"
+[ ! -e "$INST/tests/test_worker.py" ] && [ ! -e "$INST/bin" ] || fail "install copied development files"
+[ "$(stat -c %a "$INST")" = 700 ] || fail "plugin folder mode"
+python3 -B "$INST/worker/sentry.py" demo | python3 -c 'import json,sys;s=json.load(sys.stdin);assert s["pill"]["text"]=="Flash Flood Warning"' \
+  || fail "installed worker demo"
+match="$(python3 -B "$INST/worker/sentry.py" locations search --query=08540 \
+  | python3 -c 'import json,sys;m,=json.load(sys.stdin)["matches"];assert m["zip"]=="08540";print(m["id"])')" \
+  || fail "installed location search"
+python3 -B "$INST/worker/sentry.py" locations pick --slot 1 --match="$match" --expect-slot= || fail "installed location save"
+[ "$(stat -c %a "$STATE")" = 700 ] && [ "$(stat -c %a "$STATE/locations.json")" = 600 ] || fail "state modes"
+pass "clean install $NEW validates, runs the demo, searches and saves a ZIP, and keeps state private (0700/0600)"
+
+if [ -n "$FROM" ]; then
+  OLD="$(version "$FROM")"
+  # 3. Upgrade from the older version with real-looking saved state
+  rm -rf "$INST"; cp -r "$FROM" "$INST"
+  printf '{"schema": 1, "sent": {"urn:test:1": {"at": 1796650000, "event": "Flood Watch", "location": "home"}}, "attempts": {}}\n' > "$STATE/notified.json"
+  printf '{"nws_alerts:home": {"day": "2026-12-07", "count": 3, "nextAllowedAt": 1796650000}}\n' > "$STATE/budget.json"
+  chmod 600 "$STATE"/*.json
+  before="$(state_hash)"
+  [ "$(version "$INST")" = "$OLD" ] || fail "old version not in place"
+  (cd "$SRC" && ./bin/install >/dev/null 2>&1) || fail "install over $OLD"
+  [ "$(version "$INST")" = "$NEW" ] && [ "$(version "$STATE/previous-install")" = "$OLD" ] || fail "upgrade versions"
+  [ "$(state_hash)" = "$before" ] || fail "upgrade changed saved state"
+  omarchy-plugin-validate "$INST" >/dev/null
+  pass "upgrade $OLD -> $NEW keeps locations, notification history and budget byte for byte; $OLD kept as backup"
+
+  # 4. Rollback, then upgrade again
+  (cd "$SRC" && ./bin/rollback >/dev/null 2>&1) || fail "rollback"
+  [ "$(version "$INST")" = "$OLD" ] && [ "$(version "$STATE/rolled-back-install")" = "$NEW" ] || fail "rollback versions"
+  [ "$(state_hash)" = "$before" ] || fail "rollback changed saved state"
+  omarchy-plugin-validate "$INST" >/dev/null
+  pass "rollback $NEW -> $OLD restores the old plugin and keeps saved state; $NEW kept"
+  (cd "$SRC" && ./bin/install >/dev/null 2>&1) || fail "install over $OLD"
+  [ "$(version "$INST")" = "$NEW" ] && [ "$(state_hash)" = "$before" ] || fail "re-upgrade"
+  pass "upgrade again $OLD -> $NEW after rollback"
+fi
+echo "release-check: all passed for $(basename "$ARCHIVE")"

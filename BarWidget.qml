@@ -1,0 +1,132 @@
+import QtQuick
+import Quickshell
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+import "UiSafe.js" as Safe
+
+// The pill: the highest active official alert, else today's SPC category, else a
+// quiet icon. The worker chooses it (worker/summary.py); this file only draws it.
+BarWidget {
+    id: root
+    moduleName: "shaggyrs6.weather-sentry"
+    settings: null
+    readonly property var svc: bar && bar.shell ? bar.shell.serviceFor(moduleName) : null
+    readonly property var pill: svc ? svc.pill : {kind: "loading"}
+    readonly property var snapshot: svc ? svc.data : ({state: "loading", locations: []})
+    readonly property int locationCount: (snapshot.locations || []).length
+    readonly property color foreground: bar ? bar.barForeground : Commons.Color.foreground
+    // Colour follows the official alert type only (safety rule 1).
+    readonly property color tone: pill.kind === "alert" && pill.level === "warning" ? Commons.Color.urgent
+        : pill.kind === "alert" && pill.level === "watch" ? Commons.Color.warning
+        : pill.kind === "nodata" || pill.kind === "error" ? Commons.Color.warning : foreground
+    readonly property string glyph: pill.kind === "alert" ? "\u{F0026}"
+        : pill.kind === "nodata" || pill.kind === "error" ? "\u{F0A39}"
+        : pill.kind === "outlook" ? "\u{F0F2F}" : "\u{F0593}"
+    readonly property string label: {
+        var where = root.locationCount > 1 && pill.locationName ? " · " + pill.locationName : ""
+        if (pill.kind === "alert" || pill.kind === "outlook") return Safe.plain(pill.text, 48) + Safe.plain(where, 30)
+        if (pill.kind === "nodata") return strings.t("pill.nodata")
+        if (pill.kind === "configure") return strings.t("pill.configure")
+        if (pill.kind === "error") return strings.t("pill.error")
+        return ""   // quiet and loading: icon only
+    }
+    readonly property string tooltip: {
+        var k = pill.kind
+        if (k === "alert") return strings.t("tooltip.alert").arg(Safe.plain(pill.text, 64)).arg(Safe.plain(pill.locationName, 30))
+        if (k === "outlook") return strings.t("tooltip.outlook").arg(Safe.plain(pill.text, 64)).arg(Safe.plain(pill.locationName, 30))
+        if (k === "quiet") return strings.t(pill.outlookMissing ? "tooltip.quietOutlookMissing" : "tooltip.quiet")
+        if (k === "nodata") return pill.locationName ? strings.t("tooltip.nodata").arg(Safe.plain(pill.locationName, 30))
+            : strings.t("tooltip.nodataAll")
+        return strings.t("tooltip." + (k === "configure" || k === "error" ? k : "loading"))
+    }
+    implicitWidth: vertical ? barSize : button.implicitWidth
+    implicitHeight: vertical ? button.implicitHeight : barSize
+
+    Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
+    Binding {
+        target: root.svc
+        property: "settings"
+        value: root.settings
+        when: root.svc !== null && root.settings !== null
+        restoreMode: Binding.RestoreNone
+    }
+
+    property bool opened: false
+    function open() { opened = true }
+    function close() { opened = false }
+
+    WidgetButton {
+        id: button
+        anchors.fill: parent
+        bar: root.bar
+        text: ""
+        labelVisible: false
+        hasVisualContent: true
+        tooltipText: root.tooltip
+        implicitWidth: Math.max(root.barSize, content.implicitWidth + Style.space(17))
+        onPressed: function(code) {
+            if (root.bar) root.bar.hideTooltip(root)
+            root.opened = !root.opened
+        }
+        Row {
+            id: content
+            objectName: "pillContent"
+            anchors.centerIn: parent
+            spacing: Style.space(5)
+            scale: button.pressScale
+            rotation: root.vertical ? 270 : 0
+            PlainText {
+                objectName: "pillGlyph"
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.glyph
+                color: root.tone
+                opacity: root.pill.kind === "loading" ? 0.5 : 1
+                wrapMode: Text.NoWrap
+                font.pixelSize: Style.font.icon
+                renderType: Text.NativeRendering
+            }
+            PlainText {
+                objectName: "pillLabel"
+                visible: text !== "" && !root.vertical
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.label
+                color: root.tone
+                wrapMode: Text.NoWrap
+                font.bold: root.pill.kind === "alert"
+                renderType: Text.NativeRendering
+            }
+        }
+    }
+
+    KeyboardPanel {
+        id: popup
+        objectName: "popup"
+        anchorItem: root
+        bar: root.bar
+        owner: root
+        open: root.opened
+        focusTarget: panel.locationInput
+        contentWidth: popup.fittedContentWidth(Style.space(420))
+        contentHeight: popup.fittedContentHeight(panel.implicitHeight, Style.space(720))
+
+        Flickable {
+            anchors.fill: parent
+            contentWidth: width
+            contentHeight: panel.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            SentryPanel {
+                id: panel
+                objectName: "panel"
+                width: parent.width
+                snapshot: root.snapshot
+                now: root.svc ? root.svc.now : Date.now() / 1000
+                stalled: root.svc ? root.svc.stalled : false
+                helperPath: root.svc ? root.svc.helper : "worker/sentry.py"
+                stateDirectory: root.svc ? root.svc.stateDirectory : ""
+                Keys.onEscapePressed: root.close()
+            }
+        }
+    }
+}
