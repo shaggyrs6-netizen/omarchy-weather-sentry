@@ -15,15 +15,20 @@ them, explained in plain English.
 
 - **The bar pill** shows one of these, in order:
   1. The most serious active NWS alert across your places, in NWS's own words. Warnings are red and watches are yellow.
-  2. Today's SPC risk category.
-  3. A quiet icon.
+  2. Today's SPC risk category (Marginal and up).
+  3. Today's WPC winter severity (Minor and up), shown as "Winter: MODERATE" with a snowflake.
+  4. A quiet icon.
 
   If alerts for any place are out of date, it says **No alert data**, never the quiet icon.
 - **The panel**, in a fixed order:
   1. **Official NWS alerts.** The full text is one click away.
-  2. **Outlooks.** SPC days 1, 2 and 3, and WPC excessive rainfall, as the agencies label them.
+  2. **Outlooks**, as the agencies label them:
+     - SPC days 1, 2 and 3.
+     - WPC excessive rainfall, day 1.
+     - WPC Winter Storm Severity Index, days 1, 2 and 3.
+     - NWS HeatRisk (experimental): today's level, and the week's highest when it is higher.
   3. **A 12-hour timeline** showing when each ingredient peaks, against the SPC outlook window.
-  4. **Cards for Tornado, Large hail, Damaging wind and Flash flooding.** Each card shows the official risk, the ingredients with units and times, and plain-English sentences. Every value names its model and run time, and every card shows how old its data is.
+  4. **Six hazard cards:** Tornado, Large hail, Damaging wind, Flash flooding, Winter weather, and Heat and cold. Each card shows the official layer (SPC, WPC, WSSI or HeatRisk), the ingredients with units and times, and plain-English sentences. Every value names its model and run time, and every card shows how old its data is.
 - **Notifications.** Each NWS warning or watch for a saved place notifies once, and again for each NWS update. A restart sends nothing again.
   - Warnings are critical: they stay on screen and get through Do Not Disturb and fullscreen windows.
   - Watches are normal and respect Do Not Disturb.
@@ -35,6 +40,8 @@ them, explained in plain English.
 - **Missing data stays missing.** Missing or stale data is shown as missing, never guessed.
 - **No estimates.** Storm-relative helicity, downdraught CAPE and updraft values are not available from the data source, so they are not shown or estimated.
 - **Derived values are labelled.** Shear and lapse rate are worked out from other fields and say so.
+- **Feels-like is Open-Meteo's.** Feels-like and wet-bulb temperatures are labelled as Open-Meteo values. NWS heat index and wind chill are not available, so they are never shown or estimated.
+- **Experimental is marked.** NWS HeatRisk is experimental and, in NWS's words, supplementary to official NWS heat products. It never feeds the bar pill.
 
 ## Requirements
 
@@ -126,9 +133,10 @@ these fixed HTTPS hosts, with timeouts, size limits and no redirects:
 ## Development
 
 ```bash
-./bin/test        # 105 offline tests and manifest validation; exit 0 = pass
+./bin/test        # 147 offline tests and manifest validation; exit 0 = pass
 ./bin/test-gui    # isolated Qt test of the pill and panel; writes screenshots/
-python3 worker/sentry.py demo     # the 6 December 2026 replay as JSON
+python3 worker/sentry.py demo     # the 6 December 2026 storm replay as JSON
+python3 worker/sentry.py demo --winter   # the 8 December 2026 winter replay as JSON
 python3 worker/sentry.py replay --fixture tests/fixtures/2026-12-06 --start 06:00 --end 18:00
 ./bin/package     # source archive and SHA256SUMS in dist/
 ./bin/release-check dist/omarchy-weather-sentry-<version>.tar.gz   # install, upgrade and rollback checks
