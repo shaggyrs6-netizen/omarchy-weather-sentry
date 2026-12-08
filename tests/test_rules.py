@@ -48,6 +48,13 @@ CASES = {
     "wind.low_level_jet": ({"wind_speed_850hPa": 25}, {"wind_speed_850hPa": 15}),
     "wind.gusts": ({"wind_gusts_10m": 25}, {"wind_gusts_10m": 12}),
     "wind.deep_shear": ({"shear_10m_500hPa": 30}, {"shear_10m_500hPa": 10}),
+    "winter.snow_rate": ({"snowfall": 3.0}, {"snowfall": 1.0}),
+    "winter.snow_total": ({"snowfall": 6.0}, {"snowfall": 1.0}),
+    "winter.freezing_rain": ({"categorical_freezing_rain": 1}, {"categorical_freezing_rain": 0}),
+    "winter.feels_like_cold": ({"apparent_temperature": -20.0}, {"apparent_temperature": -5.0}),
+    "heat.feels_like_hot": ({"apparent_temperature": 41.0}, {"apparent_temperature": 35.0}),
+    "heat.wet_bulb": ({"wet_bulb_temperature_2m": 28.0}, {"wet_bulb_temperature_2m": 24.0}),
+    "cold.hard_freeze": ({"temperature_2m": -8.0}, {"temperature_2m": -2.0}),
 }
 
 

@@ -36,7 +36,8 @@ Rectangle {
         PlainText {
             objectName: "officialLine"
             width: parent.width
-            text: root.official.status !== "ok" ? root.t("panel.officialMissing").arg(root.official.source)
+            text: root.official.status === "none" ? root.t("panel.officialNoOutlook")
+                : root.official.status !== "ok" ? root.t("panel.officialMissing").arg(root.official.source)
                 : (root.official.labels || []).length === 0 ? root.t("panel.officialNone").arg(root.official.source)
                 : root.official.source + ": " + root.official.labels.join(" · ")
             opacity: (root.official.labels || []).length ? 1 : 0.7

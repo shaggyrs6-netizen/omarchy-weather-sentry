@@ -34,6 +34,7 @@ ALLOWED_HOSTS = {
     "www.spc.noaa.gov",
     "www.wpc.ncep.noaa.gov",
     "api.open-meteo.com",
+    "mapservices.weather.noaa.gov",   # NWS HeatRisk (experimental), v2.3
 }
 MAX_BODY = 20_000_000   # SPC outlook GeoJSON can reach several MB
 MAX_HEADERS = 65_536
@@ -95,8 +96,9 @@ def parse_response(raw):
     return status, headers, body
 
 
-def get_json(url, accept=None, timeout=30):
-    """GET url and return parsed JSON. Raises FeedError on any failure."""
+def get_json(url, accept=None, timeout=30, binary=False):
+    """GET url and return parsed JSON, or the raw bytes when binary=True (KMZ files).
+    Raises FeedError on any failure."""
     parts = urlsplit(url)
     if parts.scheme != "https" or parts.hostname not in ALLOWED_HOSTS:
         raise ValueError(f"host not allowed: {parts.hostname}")
@@ -119,6 +121,8 @@ def get_json(url, accept=None, timeout=30):
     status, headers, body = parse_response(proc.stdout)
     if status != 200:
         raise FeedError(status, parse_retry_after(headers.get("retry-after")))
+    if binary:
+        return body
     try:
         return json.loads(body)
     except (ValueError, UnicodeError):

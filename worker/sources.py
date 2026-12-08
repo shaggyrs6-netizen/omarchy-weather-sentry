@@ -4,6 +4,9 @@ Every parser takes already-decoded JSON and returns a small dict that is cached
 and shown; raw GeoJSON (often several MB) is never kept.
 """
 
+import json
+import re
+from datetime import datetime, timezone
 from urllib.parse import urlencode
 
 from .geo import features_containing
@@ -28,7 +31,8 @@ OPEN_METEO_VARIABLES = (
     "geopotential_height_700hPa", "geopotential_height_500hPa",
     "dew_point_2m", "relative_humidity_2m",
     "total_column_integrated_water_vapour", "precipitation",
-    "temperature_2m", "apparent_temperature", "snowfall", "categorical_freezing_rain",
+    "temperature_2m", "apparent_temperature", "wet_bulb_temperature_2m",
+    "snowfall", "snow_depth", "categorical_freezing_rain",
     "boundary_layer_height", "visibility",
 )
 
@@ -107,6 +111,63 @@ def parse_wpc_ero(lat, lon, geojson):
     meta = hits[0] if hits else (feats[0] if feats else {})
     return {"labels": [str(h["OUTLOOK"]) for h in hits if h.get("OUTLOOK")],
             "issued": meta.get("ISSUE_TIME"), "valid": meta.get("VALID_TIME")}
+
+
+WSSI_URL = "https://www.wpc.ncep.noaa.gov/wwd/wssi/gis/kmz/WSSI_OVERALL_Day_{day}_latest.kmz"
+
+
+def wssi_url(day):
+    if day not in (1, 2, 3):
+        raise ValueError(day)
+    return WSSI_URL.format(day=day)
+
+
+HEATRISK = ("https://mapservices.weather.noaa.gov/experimental/rest/services/"
+            "NWS_HeatRisk/ImageServer/getSamples")
+# NWS's own names, from the HeatRisk service description (checked 8 Dec 2026).
+HEATRISK_NAMES = {0: "Little to no risk", 1: "Minor", 2: "Moderate", 3: "Major", 4: "Extreme"}
+
+
+def heatrisk_url(lat, lon):
+    """getSamples returns each day's value with its own file name and valid time, so the
+    day of every value is explicit (identify's Values list is not ordered by day)."""
+    geometry = json.dumps({"x": round(lon, 4), "y": round(lat, 4), "spatialReference": {"wkid": 4326}},
+                          separators=(",", ":"))
+    q = {"geometry": geometry, "geometryType": "esriGeometryPoint", "returnFirstValueOnly": "false",
+         "outFields": "name,idp_validtime", "f": "json"}
+    return f"{HEATRISK}?{urlencode(q)}"
+
+
+def parse_heatrisk(doc):
+    """{"days": [{"day", "valid" (YYYY-MM-DD, UTC date of NWS's valid time), "category"
+    (0-4 or None outside coverage), "label"}]} sorted by day. Raises ValueError if the
+    response is not a HeatRisk sample set."""
+    if not isinstance(doc, dict) or doc.get("error") or not isinstance(doc.get("samples"), list):
+        raise ValueError("not a HeatRisk response")
+    days = {}
+    for s in doc["samples"][:14]:
+        attrs = s.get("attributes") or {}
+        m = re.fullmatch(r"HeatRisk_([1-7])_Mercator", str(attrs.get("name", "")))
+        vt = attrs.get("idp_validtime")
+        if not m or not isinstance(vt, (int, float)):
+            continue
+        try:
+            value = float(s.get("value"))
+        except (TypeError, ValueError):
+            value = None                       # NoData: outside HeatRisk coverage
+        cat = int(round(value)) if value is not None and abs(value - round(value)) < 0.01 else None
+        if cat not in HEATRISK_NAMES:
+            cat = None
+        day = int(m.group(1))
+        valid = datetime.fromtimestamp(vt / 1000, timezone.utc)
+        days[day] = {"day": day,
+                     "valid": valid.strftime("%Y-%m-%d"),
+                     "dateLabel": f"{valid:%a} {valid.day} {valid:%b}",
+                     "category": cat,
+                     "label": f"{cat} {HEATRISK_NAMES[cat]}" if cat is not None else None}
+    if not days:
+        raise ValueError("no HeatRisk days")
+    return {"days": [days[d] for d in sorted(days)]}
 
 
 def parse_hrrr_meta(doc):

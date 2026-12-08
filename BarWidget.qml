@@ -22,9 +22,13 @@ BarWidget {
         : pill.kind === "nodata" || pill.kind === "error" ? Commons.Color.warning : foreground
     readonly property string glyph: pill.kind === "alert" ? "\u{F0026}"
         : pill.kind === "nodata" || pill.kind === "error" ? "\u{F0A39}"
+        : pill.kind === "outlook" && pill.source === "wssi" ? "\u{F0717}"
         : pill.kind === "outlook" ? "\u{F0F2F}" : "\u{F0593}"
     readonly property string label: {
         var where = root.locationCount > 1 && pill.locationName ? " · " + pill.locationName : ""
+        // WSSI levels are bare words (MODERATE), so the pill names the product; the level stays verbatim.
+        if (pill.kind === "outlook" && pill.source === "wssi")
+            return strings.t("pill.winter").arg(Safe.plain(pill.text, 32)) + Safe.plain(where, 30)
         if (pill.kind === "alert" || pill.kind === "outlook") return Safe.plain(pill.text, 48) + Safe.plain(where, 30)
         if (pill.kind === "nodata") return strings.t("pill.nodata")
         if (pill.kind === "configure") return strings.t("pill.configure")
@@ -34,7 +38,8 @@ BarWidget {
     readonly property string tooltip: {
         var k = pill.kind
         if (k === "alert") return strings.t("tooltip.alert").arg(Safe.plain(pill.text, 64)).arg(Safe.plain(pill.locationName, 30))
-        if (k === "outlook") return strings.t("tooltip.outlook").arg(Safe.plain(pill.text, 64)).arg(Safe.plain(pill.locationName, 30))
+        if (k === "outlook") return strings.t(pill.source === "wssi" ? "tooltip.winter" : "tooltip.outlook")
+            .arg(Safe.plain(pill.text, 64)).arg(Safe.plain(pill.locationName, 30))
         if (k === "quiet") return strings.t(pill.outlookMissing ? "tooltip.quietOutlookMissing" : "tooltip.quiet")
         if (k === "nodata") return pill.locationName ? strings.t("tooltip.nodata").arg(Safe.plain(pill.locationName, 30))
             : strings.t("tooltip.nodataAll")

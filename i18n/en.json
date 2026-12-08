@@ -6,13 +6,12 @@
   "tooltip.alert": "%1 for %2. Click for details.",
   "tooltip.outlook": "SPC today: %1 for %2. No NWS alerts. Click for details.",
   "tooltip.quiet": "No NWS alerts and no SPC risk today for your saved locations.",
-  "tooltip.quietOutlookMissing": "No NWS alerts. Today's SPC outlook is not available for every location.",
+  "tooltip.quietOutlookMissing": "No NWS alerts. Today's SPC or WPC winter outlook is not available for every location.",
   "tooltip.nodata": "NWS alerts are not current for %1. Check weather.gov or local media.",
   "tooltip.nodataAll": "NWS alerts are not current. Check weather.gov or local media.",
   "tooltip.configure": "Omarchy Weather Sentry has no saved location yet. Click for how to add one.",
   "tooltip.loading": "Omarchy Weather Sentry is starting.",
   "tooltip.error": "The Omarchy Weather Sentry worker stopped. Alerts are not being checked.",
-
   "panel.title": "Omarchy Weather Sentry",
   "panel.demo": "Demonstration: %1",
   "panel.alerts": "Official NWS alerts",
@@ -59,9 +58,25 @@
   "panel.workerError": "The worker stopped after three tries. Alerts are not being checked. Restart the shell with: omarchy restart shell",
   "panel.loading": "Starting the worker…",
   "panel.workerStalled": "The worker has not reported for over 15 minutes. What is shown may be out of date.",
-
   "age.justNow": "Updated just now",
-  "age.minutes": { "one": "Updated %1 minute ago", "other": "Updated %1 minutes ago" },
-  "age.hours": { "one": "Updated %1 hour ago", "other": "Updated %1 hours ago" },
-  "age.never": "Never updated"
+  "age.minutes": {
+    "one": "Updated %1 minute ago",
+    "other": "Updated %1 minutes ago"
+  },
+  "age.hours": {
+    "one": "Updated %1 hour ago",
+    "other": "Updated %1 hours ago"
+  },
+  "age.never": "Never updated",
+  "panel.wssiDay": "WPC winter severity, day %1",
+  "panel.noWinterArea": "No winter area here",
+  "panel.ageFor": "%1: %2",
+  "panel.wssiShort": "WPC winter severity",
+  "pill.winter": "Winter: %1",
+  "tooltip.winter": "WPC winter severity today: %1 for %2. No NWS alerts and no SPC risk. Click for details.",
+  "panel.officialNoOutlook": "NWS HeatRisk has no data for this place. Official NWS heat and cold alerts appear at the top.",
+  "panel.heatRisk": "NWS HeatRisk (experimental)",
+  "panel.heatRiskShort": "NWS HeatRisk",
+  "panel.heatRiskPeak": "%1 today; %2 on %3",
+  "panel.noHeatRiskData": "No data here"
 }

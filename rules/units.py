@@ -20,6 +20,15 @@ def fmt(value, kind, units="us"):
         return f"{value:.1f} °C/km"
     if kind == "index":
         return f"{value:+.1f}".replace("+0.0", "0.0")
+    if kind == "snow":                       # cm of snowfall
+        return f"{value / 2.54:.1f} in" if units == "us" else f"{value:.1f} cm"
+    if kind == "depth":                      # m of snow on the ground
+        return f"{value * 39.3701:.1f} in" if units == "us" else f"{round(value * 100)} cm"
+    if kind == "temp":                       # degC
+        return f"{round(value * 9 / 5 + 32)} °F" if units == "us" else f"{round(value)} °C"
+    if kind == "hours":
+        n = round(value)
+        return f"{n} hour" if n == 1 else f"{n} hours"
     raise ValueError(kind)
 
 

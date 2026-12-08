@@ -107,8 +107,9 @@ these fixed HTTPS hosts, with timeouts, size limits and no redirects:
 | --- | --- | --- |
 | `api.weather.gov` | Active alerts for each saved place | Every 5 minutes; every 2 while an alert is active |
 | `www.spc.noaa.gov` | Convective outlooks, days 1 to 3 (national files, tested locally) | Every 30 to 60 minutes; day 1 every 15 while an alert is active |
-| `www.wpc.ncep.noaa.gov` | Excessive rainfall outlook, day 1 (national file) | Every 30 minutes |
+| `www.wpc.ncep.noaa.gov` | Excessive rainfall outlook, day 1, and Winter Storm Severity Index, days 1 to 3 (national files, about 0.6 MB each) | Every 30 minutes (rainfall); hourly to every 2 hours (winter) |
 | `api.open-meteo.com` | HRRR and GFS model values for each saved place, and HRRR run time | Hourly; every 30 minutes while an alert is active |
+| `mapservices.weather.noaa.gov` | NWS HeatRisk (experimental), 7 days, for each saved place | Every 3 hours |
 
 - **What's shared:** city and ZIP searches run locally. NWS and Open-Meteo receive the saved coordinates rounded to 4 decimal places, which are used to look up alerts and model data. Saved names stay local.
 - **Request budget:** the budget is saved to disk before every request. Failures back off from 20 seconds to 10 minutes, and any `Retry-After` a server sends is honoured.
@@ -147,7 +148,8 @@ python3 worker/sentry.py replay --fixture tests/fixtures/2026-12-06 --start 06:0
 
 - **[National Weather Service API](https://www.weather.gov/documentation/services-web-API):** official alerts. US Government work.
 - **[Storm Prediction Center](https://www.spc.noaa.gov/gis/):** convective outlooks. US Government work.
-- **[Weather Prediction Center](https://www.wpc.ncep.noaa.gov/qpf/excessive_rainfall_outlook_ero.php):** excessive rainfall outlook. US Government work.
+- **[Weather Prediction Center](https://www.wpc.ncep.noaa.gov/qpf/excessive_rainfall_outlook_ero.php):** excessive rainfall outlook and [Winter Storm Severity Index](https://www.wpc.ncep.noaa.gov/wwd/wssi/wssi.php). US Government work.
+- **[NWS HeatRisk](https://www.wpc.ncep.noaa.gov/heatrisk/):** experimental heat risk, 0 to 4, for 7 days. NWS describes it as supplementary to official NWS heat products. US Government work.
 - **[Open-Meteo](https://open-meteo.com/):** model values from NOAA's HRRR and GFS. Weather data by Open-Meteo.com, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **[Iowa Environmental Mesonet](https://mesonet.agron.iastate.edu/):** the WPC outlook history in the 6 December 2026 test fixture only. It is unofficial and never used live.
 - **[US Census Bureau Gazetteer Files](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.2025.html):** reference points for local city and ZIP-area search.

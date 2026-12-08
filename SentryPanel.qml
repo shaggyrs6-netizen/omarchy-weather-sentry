@@ -235,11 +235,75 @@ Column {
                 text: !parent.src || parent.src.status === "missing" ? tr.t("panel.notAvailable")
                     : parent.src.status === "stale" ? tr.t("panel.outOfDate")
                     : parent.src.data.labels.length ? parent.src.data.labels.join(" · ") : tr.t("panel.noRiskArea")
+                opacity: parent.src && parent.src.status === "ok" ? 1 : 0.6
+            }
+        }
+        // WPC Winter Storm Severity Index (v2.1): areas nest, so quote the highest, verbatim.
+        Repeater {
+            model: root.current && root.current.wssi ? root.current.wssi.days : []
+            delegate: Item {
+                required property var modelData
+                width: root.width
+                height: Math.max(wssiName.implicitHeight, wssiValue.implicitHeight)
+                PlainText { id: wssiName; text: tr.t("panel.wssiDay").arg(modelData.day); opacity: 0.8; width: parent.width * 0.5 }
+                PlainText {
+                    id: wssiValue
+                    objectName: "outlookWssi" + modelData.day
+                    anchors.right: parent.right
+                    width: parent.width * 0.5
+                    horizontalAlignment: Text.AlignRight
+                    readonly property var labels: modelData.status === "ok" ? (modelData.data.labels || []) : []
+                    text: modelData.status === "missing" ? tr.t("panel.notAvailable")
+                        : modelData.status === "stale" ? tr.t("panel.outOfDate")
+                        : labels.length ? labels[0] : tr.t("panel.noWinterArea")
+                    opacity: modelData.status === "ok" ? 1 : 0.6
+                }
+            }
+        }
+        // NWS HeatRisk (experimental, v2.3): today's level, and the week's highest if higher.
+        Item {
+            readonly property var src: root.current ? root.current.heatrisk : null
+            readonly property var days: src && src.status === "ok" ? ((src.data || {}).days || []) : []
+            readonly property var today: days.length ? days[0] : null
+            readonly property var peak: {
+                var best = null
+                for (var i = 1; i < days.length; i++)
+                    if (days[i].category !== null && (best === null || days[i].category > best.category)) best = days[i]
+                return best && today && today.category !== null && best.category > today.category ? best : null
+            }
+            visible: !!src
+            width: root.width
+            height: Math.max(hrName.implicitHeight, hrValue.implicitHeight)
+            PlainText { id: hrName; text: tr.t("panel.heatRisk"); opacity: 0.8; width: parent.width * 0.5 }
+            PlainText {
+                id: hrValue
+                objectName: "outlookHeatRisk"
+                anchors.right: parent.right
+                width: parent.width * 0.5
+                horizontalAlignment: Text.AlignRight
+                text: !parent.src || parent.src.status === "missing" ? tr.t("panel.notAvailable")
+                    : parent.src.status === "stale" ? tr.t("panel.outOfDate")
+                    : !parent.today || parent.today.label === null ? tr.t("panel.noHeatRiskData")
+                    : parent.peak ? tr.t("panel.heatRiskPeak").arg(parent.today.label).arg(parent.peak.label).arg(parent.peak.dateLabel)
+                    : parent.today.label
+                opacity: parent.src && parent.src.status === "ok" ? 1 : 0.6
             }
         }
         Caption {
             objectName: "outlookAge"
-            text: root.current ? root.ageText(root.current.spc.days[0].fetchedAt) : ""
+            text: root.current ? tr.t("panel.ageFor").arg("SPC").arg(root.ageText(root.current.spc.days[0].fetchedAt)) : ""
+        }
+        Caption {
+            objectName: "heatRiskAge"
+            visible: !!(root.current && root.current.heatrisk)
+            text: root.current && root.current.heatrisk
+                ? tr.t("panel.ageFor").arg(tr.t("panel.heatRiskShort")).arg(root.ageText(root.current.heatrisk.fetchedAt)) : ""
+        }
+        Caption {
+            objectName: "wssiAge"
+            visible: !!(root.current && root.current.wssi)
+            text: root.current && root.current.wssi
+                ? tr.t("panel.ageFor").arg(tr.t("panel.wssiShort")).arg(root.ageText(root.current.wssi.days[0].fetchedAt)) : ""
         }
     }
 

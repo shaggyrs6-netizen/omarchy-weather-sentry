@@ -25,11 +25,30 @@ def evaluate_rule(rule, hours):
         usable = [h for h in usable if rule.when(h["values"])]
         if not usable:
             return {**base, "status": "quiet"}
-    peak = max(usable, key=lambda h: h["values"][rule.measure])  # first hour wins ties
-    x = peak["values"][rule.measure]
-    fires = x < rule.threshold if rule.below else x >= rule.threshold
+    if rule.how == "sum":
+        total = sum(h["values"][rule.measure] for h in usable)
+        return {**base, "status": "fires" if total >= rule.threshold else "quiet",
+                "hour": None, "hours": usable, "values": {rule.measure: total}}
+    if rule.how == "min":
+        peak = min(usable, key=lambda h: h["values"][rule.measure])  # first hour wins ties
+        fires = peak["values"][rule.measure] <= rule.threshold
+    else:
+        peak = max(usable, key=lambda h: h["values"][rule.measure])  # first hour wins ties
+        x = peak["values"][rule.measure]
+        fires = x < rule.threshold if rule.below else x >= rule.threshold
     return {**base, "status": "fires" if fires else "quiet", "hour": peak,
             "values": {var: peak["values"][var] for _, var, _ in rule.slots}}
+
+
+def window_label(hours, derived=False):
+    """Every model run a window total came from, in order, joined with "and"."""
+    seen = []
+    for h in hours:
+        label = model_label(h)
+        if label not in seen:
+            seen.append(label)
+    label = " and ".join(seen)
+    return f"derived from {label}" if derived else label
 
 
 def render(rule, result, units="us"):
@@ -37,6 +56,9 @@ def render(rule, result, units="us"):
     if result["status"] != "fires":
         return None
     h = result["hour"]
+    if h is None:                                      # a window total
+        filled = {name: _fmt(result["values"][var], kind, units) for name, var, kind in rule.slots}
+        return f"{rule.template.format(**filled)} ({window_label(result['hours'], rule.derived)})"
     filled = {name: _fmt(h["values"][var], kind, units) for name, var, kind in rule.slots}
     filled["time"] = _fmt_time(h["time"])
     return f"{rule.template.format(**filled)} ({model_label(h, rule.derived)})"
@@ -49,8 +71,9 @@ def evaluate(hours, units="us"):
         r = evaluate_rule(rule, hours)
         item = {"id": r["id"], "group": r["group"], "status": r["status"], "short": rule.short}
         if r["status"] == "fires":
-            item.update(text=render(rule, r, units), model=r["hour"]["model"],
-                        run=r["hour"]["run"], time=r["hour"]["time"])
+            h = r["hour"]
+            item.update(text=render(rule, r, units), model=h["model"] if h else None,
+                        run=h["run"] if h else None, time=h["time"] if h else None)
         out.append(item)
     return out
 

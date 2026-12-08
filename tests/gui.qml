@@ -247,12 +247,84 @@ ShellRoot {
             capture(panelBg, "panel-location-zip")
         }
 
+        function step9_winter_outlook_and_card() {
+            var winter = JSON.parse(Quickshell.env("WS_TEST_WINTER"))
+            load(winter)
+            panel.selectedId = ""
+            compare(findChild(panel, "outlookWssi1").text, "MODERATE")
+            compare(findChild(panel, "outlookWssi2").text, "Not available")
+            var card = findChild(panel, "hazard_winter")
+            verify(card !== null)
+            compare(findChild(card, "officialLine").text, "WPC Winter Storm Severity Index, day 1: MODERATE")
+            compare(texts(card, "sentence"), ["Freezing rain in the model at 6 PM. (HRRR 16Z run, 8 Dec)"])
+            // No NWS alerts in this replay: the pill must not look quiet.
+            compare(findChild(widget, "pillLabel").text, "No alert data")
+            // With alerts current and no SPC risk, today's winter severity leads the pill.
+            var w = clone(winter)
+            w.pill = {kind: "outlook", level: "outlook", source: "wssi", text: "MODERATE",
+                      locationId: "home", locationName: "North Cascades, WA"}
+            load(w)
+            compare(findChild(widget, "pillLabel").text, "Winter: MODERATE")
+            compare(findChild(widget, "pillGlyph").text, "\u{F0717}")
+            compare(String(findChild(widget, "pillLabel").color), String(Commons.Color.foreground))
+            verify(widget.tooltip.indexOf("WPC winter severity today: MODERATE for North Cascades, WA") === 0)
+            capture(barStrip, "bar-winter")
+            load(winter)
+            compare(findChild(panel, "wssiAge").text, "WPC winter severity: Updated 10 minutes ago")
+            compare(findChild(panel, "outlookAge").text, "SPC: Never updated")
+            // Timeline labels on the same row never overlap (four peaks between 2 and 6 PM here).
+            var marks = []
+            function collect(item) {
+                if (!item) return
+                if (item.objectName === "timelineMark" && item.visible) marks.push(item)
+                var kids = item.children || []
+                for (var i = 0; i < kids.length; i++) collect(kids[i])
+            }
+            collect(panel)
+            compare(marks.length, 4)
+            for (var a = 0; a < marks.length; a++)
+                for (var b = a + 1; b < marks.length; b++)
+                    if (marks[a].y === marks[b].y)
+                        verify(marks[a].x + marks[a].implicitWidth <= marks[b].x
+                               || marks[b].x + marks[b].implicitWidth <= marks[a].x,
+                               marks[a].text + " overlaps " + marks[b].text)
+            capture(panelBg, "panel-winter")
+            // Heat and cold: NWS HeatRisk (experimental) is its official line. Missing here.
+            var hc = findChild(panel, "hazard_heatcold")
+            verify(hc !== null)
+            compare(findChild(hc, "officialLine").text, "NWS HeatRisk (experimental), today: not available")
+            compare(findChild(panel, "outlookHeatRisk").text, "Not available")
+            // With a HeatRisk week: today's level, and the week's highest when it is higher.
+            var h = clone(winter)
+            var days = []
+            var names = ["Little to no risk", "Minor", "Moderate"]
+            var cats = [0, 1, 2, 1, 0, 0, 0]
+            var labels = ["Tue 8 Dec", "Wed 9 Dec", "Thu 10 Dec", "Fri 11 Dec", "Sat 12 Dec", "Sun 13 Dec", "Mon 14 Dec"]
+            for (var d = 0; d < 7; d++)
+                days.push({day: d + 1, valid: "", dateLabel: labels[d], category: cats[d],
+                           label: cats[d] + " " + names[cats[d]]})
+            h.locations[0].heatrisk = {status: "ok", fetchedAt: h.generatedAt - 120, data: {days: days}}
+            for (var c = 0; c < h.locations[0].ingredients.hazards.length; c++)
+                if (h.locations[0].ingredients.hazards[c].id === "heatcold")
+                    h.locations[0].ingredients.hazards[c].official =
+                        {source: "NWS HeatRisk (experimental), today", status: "ok", labels: ["0 Little to no risk"]}
+            load(h)
+            compare(findChild(panel, "outlookHeatRisk").text, "0 Little to no risk today; 2 Moderate on Thu 10 Dec")
+            compare(findChild(findChild(panel, "hazard_heatcold"), "officialLine").text,
+                    "NWS HeatRisk (experimental), today: 0 Little to no risk")
+            compare(findChild(panel, "heatRiskAge").text, "NWS HeatRisk: Updated 2 minutes ago")
+            load(winter)
+            // The storm replay has no WSSI data: every winter row says so.
+            load(demo)
+            compare(findChild(panel, "outlookWssi1").text, "Not available")
+        }
+
         // One driver so a failed check (which throws) stops the run before PASS prints.
         function test_all() {
             var steps = [step1_alert_pill_and_panel, step2_other_location_shows_missing_layers,
                          step3_pill_states, step4_stalled_worker_never_reads_as_current,
                          step5_markup_is_never_rendered, step7_settings_reach_the_worker,
-                         step6_configure_and_bad_input, step8_search_and_save_location]
+                         step9_winter_outlook_and_card, step6_configure_and_bad_input, step8_search_and_save_location]
             var done = 0
             try {
                 for (var i = 0; i < steps.length; i++) { steps[i](); done++ }

@@ -9,6 +9,9 @@ Safety (CLAUDE.md):
 
 A rule picks one hour from the window (the peak of `measure` among hours that pass
 `when`) and fires if that peak passes `threshold`. Thresholds are in SI units.
+how="min" picks the lowest hour instead and fires at or below the threshold.
+how="sum" adds `measure` over the window; the sentence has no single time, and its label
+names every model run the total came from.
 """
 
 from dataclasses import dataclass
@@ -20,7 +23,7 @@ KT = 0.514444  # m/s per knot
 @dataclass(frozen=True)
 class Rule:
     id: str
-    group: str                      # cap | moisture | wind
+    group: str                      # cap | moisture | wind | winter | heat | cold
     needs: tuple                    # variables that must be present
     measure: str                    # variable whose peak is reported
     threshold: float                # fire when peak >= threshold (or <= if below=True)
@@ -30,6 +33,7 @@ class Rule:
     below: bool = False             # fire when the window's peak is BELOW threshold
     derived: bool = False           # label says "derived from <model>"
     short: str = ""                 # timeline marker label
+    how: str = "max"                # max | min | sum
 
 
 RULES = (
@@ -68,6 +72,35 @@ RULES = (
          "Strong wind shear: about {shear} of change between the surface and 500 hPa "
          "(about 18,000 ft) at {time}.",
          (("shear", "shear_10m_500hPa", "speed"),), derived=True, short="Shear"),
+    # --- winter (v2.1; thresholds approved by Lee 8 Dec 2026) -----------------------
+    Rule("winter.snow_rate", "winter", ("snowfall",), "snowfall", 2.54,   # 1 in/h
+         "Heavy snow in the model: {snow} of snow in the hour ending {time}.",
+         (("snow", "snowfall", "snow"),), short="Heavy snow"),
+    Rule("winter.snow_total", "winter", ("snowfall",), "snowfall", 5.08,  # 2 in
+         "Snow adds up in the model: {snow} over the next 12 hours.",
+         (("snow", "snowfall", "snow"),), how="sum", short="Snow total"),
+    Rule("winter.freezing_rain", "winter", ("categorical_freezing_rain",),
+         "categorical_freezing_rain", 1,
+         "Freezing rain in the model at {time}.", (), short="Freezing rain"),
+    Rule("winter.feels_like_cold", "winter", ("apparent_temperature",), "apparent_temperature",
+         -17.78,                                                          # 0 degF
+         "Very cold air in the model: it feels like {temp} at {time}.",
+         (("temp", "apparent_temperature", "temp"),), how="min", short="Very cold"),
+    # --- heat and cold (v2.3; thresholds approved by Lee 8 Dec 2026) ---------------
+    # Open-Meteo's apparent ("feels like") and wet-bulb temperatures, never called the NWS
+    # heat index or wind chill (not available; safety rule 4).
+    Rule("heat.feels_like_hot", "heat", ("apparent_temperature",), "apparent_temperature",
+         40.56,                                                           # 105 degF
+         "Very hot air in the model: it feels like {temp} at {time}.",
+         (("temp", "apparent_temperature", "temp"),), short="Very hot"),
+    Rule("heat.wet_bulb", "heat", ("wet_bulb_temperature_2m",), "wet_bulb_temperature_2m",
+         27.78,                                                           # 82 degF
+         "Hot and humid in the model: a wet-bulb temperature of {temp} at {time}.",
+         (("temp", "wet_bulb_temperature_2m", "temp"),), short="Humid heat"),
+    Rule("cold.hard_freeze", "cold", ("temperature_2m",), "temperature_2m",
+         -6.67,                                                           # 20 degF
+         "Hard freeze in the model: {temp} at {time}.",
+         (("temp", "temperature_2m", "temp"),), how="min", short="Hard freeze"),
 )
 
 RULES_BY_ID = {r.id: r for r in RULES}

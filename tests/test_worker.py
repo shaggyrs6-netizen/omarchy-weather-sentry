@@ -56,11 +56,18 @@ class FakeFeed:
         self.calls = []
         self.fail = fail or {}
 
-    def __call__(self, url, accept=None, timeout=30):
+    def __call__(self, url, accept=None, timeout=30, binary=False):
         self.calls.append(url)
         for key, err in self.fail.items():
             if key in url:
                 raise err
+        if "/wssi/" in url:
+            # Only day 1 is in the winter fixture; days 2-3 reuse it.
+            assert binary, url
+            return (ROOT / "tests/fixtures/2026-12-08-winter/wssi_day1.kmz").read_bytes()
+        if "NWS_HeatRisk" in url:
+            return getattr(self, "heatrisk", None) or json.loads(
+                (ROOT / "tests/fixtures/2026-12-08-heatrisk/getsamples_mount_juliet.json").read_text())
         if "api.weather.gov" in url:
             return getattr(self, "alerts", None) or load("nws_alerts.json")
         if "spc.noaa.gov" in url:

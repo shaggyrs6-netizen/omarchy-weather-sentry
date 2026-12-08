@@ -8,7 +8,7 @@
   sentry.py worker [--no-notify-warnings] [--no-notify-watches]
                                           refresh loop, one JSON line per change (Service.qml);
                                           notifies new NWS warnings and watches once each
-  sentry.py demo   [--follow]             the 6 December 2026 replay as a snapshot, no network
+  sentry.py demo   [--follow] [--winter]  6 Dec 2026 storm replay (or 8 Dec winter), no network
   sentry.py replay --fixture tests/fixtures/2026-12-06 --start 06:00 --end 18:00
 
 State lives in $XDG_STATE_HOME/weather-sentry/ (dir 0700, files 0600):
@@ -30,7 +30,7 @@ sys.path.insert(0, str(ROOT))
 from rules import hazards  # noqa: E402
 from rules.engine import evaluate  # noqa: E402
 from worker import locations as saved  # noqa: E402
-from worker import location_index, notify, sources, summary  # noqa: E402
+from worker import kml, location_index, notify, sources, summary  # noqa: E402
 from worker.derived import add_derived  # noqa: E402
 from worker.models import merge  # noqa: E402
 from worker.net import FeedError, get_json  # noqa: E402
@@ -45,14 +45,20 @@ SOURCES = {
     # per location
     "nws_alerts": dict(ttl=300, ttl_active=120, max_age=600, cap=1000, requests=1),
     "open_meteo": dict(ttl=3600, ttl_active=1800, max_age=3 * 3600, cap=150, requests=3),
+    # NWS HeatRisk (experimental), 7 days per place; NWS updates it about once a day (v2.3)
+    "heatrisk": dict(ttl=3 * 3600, ttl_active=3 * 3600, max_age=30 * 3600, cap=20, requests=1),
     # national files, fetched once and tested against every location
     "spc_day1": dict(ttl=1800, ttl_active=900, max_age=4 * 3600, cap=400, requests=4),
     "spc_day2": dict(ttl=3600, ttl_active=3600, max_age=12 * 3600, cap=200, requests=4),
     "spc_day3": dict(ttl=3600, ttl_active=3600, max_age=24 * 3600, cap=100, requests=2),
     "wpc_ero_day1": dict(ttl=1800, ttl_active=1800, max_age=6 * 3600, cap=100, requests=1),
+    # WPC Winter Storm Severity Index KMZ, about 0.6 MB each (v2.1)
+    "wssi_day1": dict(ttl=3600, ttl_active=1800, max_age=12 * 3600, cap=80, requests=1),
+    "wssi_day2": dict(ttl=7200, ttl_active=3600, max_age=18 * 3600, cap=40, requests=1),
+    "wssi_day3": dict(ttl=7200, ttl_active=3600, max_age=24 * 3600, cap=40, requests=1),
 }
-PER_LOCATION = ("nws_alerts", "open_meteo")
-NATIONAL = ("spc_day1", "spc_day2", "spc_day3", "wpc_ero_day1")
+PER_LOCATION = ("nws_alerts", "open_meteo", "heatrisk")
+NATIONAL = ("spc_day1", "spc_day2", "spc_day3", "wpc_ero_day1", "wssi_day1", "wssi_day2", "wssi_day3")
 INGREDIENT_WINDOW_HOURS = 12
 LOOP_SLEEP = 30
 HEARTBEAT = 300
@@ -73,6 +79,10 @@ def _fetch_national(name, locs, fetch):
     if name == "wpc_ero_day1":
         doc = fetch(sources.WPC_ERO_DAY1)
         return {point_key(loc): sources.parse_wpc_ero(loc["lat"], loc["lon"], doc) for loc in locs}
+    if name.startswith("wssi_day"):
+        kmz = fetch(sources.wssi_url(int(name[-1])), binary=True)
+        found = kml.parse_wssi(kmz, {point_key(loc): (loc["lat"], loc["lon"]) for loc in locs})
+        return found
     day = int(name[-1])
     for product in sources.SPC_PRODUCTS[day]:
         doc = fetch(sources.spc_url(day, product))
@@ -86,6 +96,11 @@ def _fetch_local(name, loc, fetch):
     if name == "nws_alerts":
         return {"alerts": sources.parse_nws_alerts(
             fetch(sources.nws_alerts_url(lat, lon), accept="application/geo+json"))}
+    if name == "heatrisk":
+        try:
+            return sources.parse_heatrisk(fetch(sources.heatrisk_url(lat, lon)))
+        except ValueError:
+            raise FeedError(-1) from None
     try:
         run = sources.parse_hrrr_meta(fetch(sources.open_meteo_meta_url(sources.HRRR_MODEL)))
     except FeedError:
@@ -145,15 +160,16 @@ def refresh(directory, locs, now=None, fetch=get_json, units="us"):
         alert_active = alert_active or bool(c and c["data"]["alerts"])
 
     mode = "ttl_active" if alert_active else "ttl"
-    for loc in locs:
-        c = local_cache("open_meteo", loc)
-        ttl = SOURCES["open_meteo"][mode]
-        if not c or now - c["fetchedAt"] >= ttl:
-            data = attempt(f"open_meteo:{loc['id']}", "open_meteo", ttl,
-                           lambda loc=loc: _fetch_local("open_meteo", loc, fetch))
-            if data is not None:
-                write_local(cache_dir / loc["id"] / "open_meteo.json",
-                            {"point": point_key(loc), "fetchedAt": now, "data": data})
+    for name in ("open_meteo", "heatrisk"):
+        for loc in locs:
+            c = local_cache(name, loc)
+            ttl = SOURCES[name][mode]
+            if not c or now - c["fetchedAt"] >= ttl:
+                data = attempt(f"{name}:{loc['id']}", name, ttl,
+                               lambda name=name, loc=loc: _fetch_local(name, loc, fetch))
+                if data is not None:
+                    write_local(cache_dir / loc["id"] / f"{name}.json",
+                                {"point": point_key(loc), "fetchedAt": now, "data": data})
 
     for name in NATIONAL:
         c = national_cache(name)
@@ -204,7 +220,10 @@ def build_location(loc, cache, now, units="us"):
            "alerts": _layer(cache.get("nws_alerts"), "nws_alerts", now),
            "spc": {"days": [dict(day=d, **_layer(cache.get(f"spc_day{d}"), f"spc_day{d}", now))
                             for d in (1, 2, 3)]},
-           "wpc": _layer(cache.get("wpc_ero_day1"), "wpc_ero_day1", now)}
+           "wpc": _layer(cache.get("wpc_ero_day1"), "wpc_ero_day1", now),
+           "wssi": {"days": [dict(day=d, **_layer(cache.get(f"wssi_day{d}"), f"wssi_day{d}", now))
+                             for d in (1, 2, 3)]},
+           "heatrisk": _layer(cache.get("heatrisk"), "heatrisk", now)}
     om = _layer(cache.get("open_meteo"), "open_meteo", now)
     hours = add_derived(ingredient_window(om["data"]["hours"], now)) if om["data"] else []
     status = om["status"] if om["status"] != "ok" or hours else "missing"
@@ -213,7 +232,8 @@ def build_location(loc, cache, now, units="us"):
     out["ingredients"] = {
         "status": status, "fetchedAt": om["fetchedAt"],
         "models": sorted({hazards.model_label(h) for h in hours}),
-        "hazards": hazards.build(hours, rule_results, spc_day1, out["wpc"], units),
+        "hazards": hazards.build(hours, rule_results, spc_day1, out["wpc"], units,
+                                 out["wssi"]["days"][0], out["heatrisk"]),
         "timeline": hazards.timeline(hours, rule_results, spc_day1),
     }
     return out
@@ -282,10 +302,43 @@ def demo_snapshot(fixture=DEMO_FIXTURE, real_now=None, units="us"):
     shift = real_now - now
     snap["generatedAt"] += shift
     for loc in snap["locations"]:
-        for layer in (loc["alerts"], loc["wpc"], loc["ingredients"], *loc["spc"]["days"]):
+        for layer in (loc["alerts"], loc["wpc"], loc["ingredients"], loc["heatrisk"],
+                      *loc["spc"]["days"], *loc["wssi"]["days"]):
             if layer["fetchedAt"] is not None:
                 layer["fetchedAt"] += shift
     snap["demo"] = {"label": "Replay of 6 December 2026, 1 PM (fixture data)"}
+    return snap
+
+
+WINTER_FIXTURE = ROOT / "tests" / "fixtures" / "2026-12-08-winter"
+WINTER_NOW_ISO = "2026-12-08T10:30:00-08:00"
+WINTER_LOCATION = {"id": "home", "name": "North Cascades, WA", "lat": 48.2901, "lon": -120.9027}
+
+
+def winter_demo_snapshot(fixture=WINTER_FIXTURE, real_now=None, units="us"):
+    """Snapshot as the worker would have built it at 10:30 AM PST on 8 December 2026 for a
+    point inside that day's WSSI MODERATE area. The fixture holds the WSSI day 1 file and
+    HRRR and GFS for the point, but no NWS alerts or SPC outlooks, so those show as missing.
+    Ages are shifted so the replay reads as just fetched."""
+    fx = Path(fixture)
+    now = datetime.fromisoformat(WINTER_NOW_ISO).timestamp()
+    real_now = time.time() if real_now is None else real_now
+    loc = WINTER_LOCATION
+    run = json.loads((fx / "hrrr_meta.json").read_text())["last_run_initialisation_time"]
+    model = merge(json.loads((fx / "open_meteo_hrrr.json").read_text()),
+                  json.loads((fx / "open_meteo_gfs.json").read_text()), run)
+    wssi = kml.parse_wssi((fx / "wssi_day1.kmz").read_bytes(), {"p": (loc["lat"], loc["lon"])})["p"]
+    caches = {loc["id"]: {"open_meteo": {"fetchedAt": now - 900, "data": model},
+                          "wssi_day1": {"fetchedAt": now - 600, "data": wssi}}}
+    snap = build_snapshot([loc], caches, now, units)
+    shift = real_now - now
+    snap["generatedAt"] += shift
+    for L in snap["locations"]:
+        for layer in (L["alerts"], L["wpc"], L["ingredients"], L["heatrisk"], *L["spc"]["days"],
+                      *L["wssi"]["days"]):
+            if layer["fetchedAt"] is not None:
+                layer["fetchedAt"] += shift
+    snap["demo"] = {"label": "Winter replay, 8 December 2026, 10:30 AM PST (fixture data)"}
     return snap
 
 
@@ -368,6 +421,7 @@ def main(argv=None):
     ap.add_argument("--end", default="24:00")
     ap.add_argument("--units", choices=["us", "metric"], default="us")
     ap.add_argument("--follow", action="store_true", help="demo: stay running until the parent exits")
+    ap.add_argument("--winter", action="store_true", help="demo: the 8 December 2026 winter replay")
     ap.add_argument("--no-notify-warnings", action="store_true", help="worker: do not notify NWS warnings")
     ap.add_argument("--no-notify-watches", action="store_true", help="worker: do not notify NWS watches")
     a = ap.parse_args(argv)
@@ -377,14 +431,16 @@ def main(argv=None):
             print(r["text"])
         return 0
     if a.command == "demo":
-        emit(demo_snapshot(a.fixture, units=a.units))
+        def build():
+            return winter_demo_snapshot(units=a.units) if a.winter else demo_snapshot(a.fixture, units=a.units)
+        emit(build())
         if a.follow:
             signal.signal(signal.SIGTERM, _stop)
             parent = os.getppid()
             while not stopping and os.getppid() == parent:
                 _sleep(HEARTBEAT, parent)
                 if not stopping and os.getppid() == parent:
-                    emit(demo_snapshot(a.fixture, units=a.units))
+                    emit(build())
         return 0
 
     if a.command == "locations" and a.action == "search":

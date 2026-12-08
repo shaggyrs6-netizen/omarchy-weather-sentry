@@ -15,7 +15,8 @@ export WS_TEST_SCREENSHOTS="${WS_TEST_SCREENSHOTS:-$ROOT/screenshots}"
 export WS_TEST_LOCATION_STATE="$PREVIEW/location-state"
 mkdir -p "$WS_TEST_SCREENSHOTS"
 WS_TEST_DEMO="$(python3 -B "$ROOT/worker/sentry.py" demo)"
-export WS_TEST_DEMO
+WS_TEST_WINTER="$(python3 -B "$ROOT/worker/sentry.py" demo --winter)"
+export WS_TEST_DEMO WS_TEST_WINTER
 timeout 60 qs --path "$PREVIEW/shell.qml" > "$PREVIEW/result.log" 2>&1 || true
 if grep -q 'REGRESSION PASS:' "$PREVIEW/result.log" && ! grep -qE 'REGRESSION FAIL|FAIL!|ERROR|TypeError|ReferenceError' "$PREVIEW/result.log"; then
   grep -E 'PASS|Totals' "$PREVIEW/result.log" | sed 's/\x1b\[[0-9;]*m//g'
@@ -23,5 +24,7 @@ if grep -q 'REGRESSION PASS:' "$PREVIEW/result.log" && ! grep -qE 'REGRESSION FA
   exit 0
 fi
 sed 's/\x1b\[[0-9;]*m//g' "$PREVIEW/result.log" | grep -vE '^ *INFO|portal' | tail -40
-echo "GUI test FAILED"
+KEEP="${TMPDIR:-/tmp}/weather-sentry-gui-last-failure.log"
+cp "$PREVIEW/result.log" "$KEEP"
+echo "GUI test FAILED (full log kept in $KEEP)"
 exit 1

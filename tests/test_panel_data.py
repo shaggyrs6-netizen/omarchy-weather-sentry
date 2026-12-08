@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 from rules.hazards import HAZARDS  # noqa: E402
 from rules.table import RULES  # noqa: E402
 from test_worker import HOME, NOON, FakeFeed  # noqa: E402
-from worker import locations, summary  # noqa: E402
+from worker import locations, sources, summary  # noqa: E402
 from worker.sentry import SOURCES, demo_snapshot, main, refresh  # noqa: E402
 
 NASHVILLE = {"id": "nashville", "name": "Nashville", "lat": 36.16, "lon": -86.78}
@@ -88,7 +88,9 @@ class MultiLocationFetch(Tmp):
         self.assertEqual(len(spc), 10)                      # day 1: 4, day 2: 4, day 3: 2
         self.assertEqual(len(set(spc)), 10)
         self.assertEqual(sum("api.weather.gov" in u for u in feed.calls), 3)
-        self.assertEqual(sum("wpc.ncep" in u for u in feed.calls), 1)
+        self.assertEqual(sum("eromap" in u for u in feed.calls), 1)        # rainfall outlook
+        wssi = [u for u in feed.calls if "/wssi/" in u]
+        self.assertEqual(sorted(wssi), [sources.wssi_url(d) for d in (1, 2, 3)])   # once per day
         cats = [loc["spc"]["days"][0]["data"]["cat"]["labels"] for loc in snap["locations"]]
         self.assertEqual(cats[0], ["Enhanced Risk"])
         self.assertEqual(cats[2], [])                       # Oregon is outside every polygon
@@ -112,11 +114,14 @@ class MultiLocationFetch(Tmp):
         self.assertEqual((snap["state"], snap["pill"]["kind"]), ("configure", "configure"))
 
 
-def loc(alerts=None, status="ok", cat=None, spc_status="ok", name="Home", lid="home"):
+def loc(alerts=None, status="ok", cat=None, spc_status="ok", name="Home", lid="home",
+        wssi=None, wssi_status="ok"):
     return {"id": lid, "name": name,
             "alerts": {"status": status, "data": {"alerts": alerts or []} if status == "ok" else None},
             "spc": {"days": [{"day": 1, "status": spc_status,
-                              "data": {"cat": {"labels": cat or []}} if spc_status == "ok" else None}]}}
+                              "data": {"cat": {"labels": cat or []}} if spc_status == "ok" else None}]},
+            "wssi": {"days": [{"day": 1, "status": wssi_status,
+                               "data": {"labels": wssi or []} if wssi_status == "ok" else None}]}}
 
 
 def alert(event, severity="Severe", message_type="Alert"):
@@ -162,6 +167,26 @@ class Pill(unittest.TestCase):
     def test_quiet_says_when_outlook_missing(self):
         p = summary.pill([loc(spc_status="missing")])
         self.assertEqual(p, {"kind": "quiet", "outlookMissing": True})
+        self.assertEqual(summary.pill([loc(wssi_status="stale")]), {"kind": "quiet", "outlookMissing": True})
+        self.assertEqual(summary.pill([loc()]), {"kind": "quiet", "outlookMissing": False})
+
+    def test_winter_severity_after_alerts_and_spc(self):
+        p = summary.pill([loc(wssi=["MAJOR", "MODERATE"])])
+        self.assertEqual((p["kind"], p["source"], p["text"]), ("outlook", "wssi", "MAJOR"))
+        self.assertEqual(summary.pill([loc(cat=["Marginal Risk"], wssi=["EXTREME"])])["source"], "spc")
+        self.assertEqual(summary.pill([loc([alert("Flood Watch")], wssi=["EXTREME"])])["kind"], "alert")
+
+    def test_winter_severity_highest_across_places(self):
+        p = summary.pill([loc(wssi=["MINOR"]), loc(wssi=["MAJOR"], lid="b", name="Pass")])
+        self.assertEqual((p["text"], p["locationName"]), ("MAJOR", "Pass"))
+
+    def test_winter_weather_area_alone_is_quiet(self):
+        self.assertEqual(summary.pill([loc(wssi=["WINTER WEATHER AREA"])])["kind"], "quiet")
+
+    def test_snapshot_without_wssi_still_works(self):
+        old = loc()
+        del old["wssi"]
+        self.assertEqual(summary.pill([old]), {"kind": "quiet", "outlookMissing": True})
 
 
 class HazardCards(unittest.TestCase):
@@ -174,9 +199,9 @@ class HazardCards(unittest.TestCase):
         used = {r for hz in HAZARDS for r in hz.rules}
         self.assertEqual(used, {r.id for r in RULES})
 
-    def test_four_cards_in_order(self):
+    def test_six_cards_in_order(self):
         self.assertEqual([h["id"] for h in self.home["ingredients"]["hazards"]],
-                         ["tornado", "hail", "wind", "flood"])
+                         ["tornado", "hail", "wind", "flood", "winter", "heatcold"])
 
     def test_official_labels_verbatim(self):
         cards = {h["id"]: h for h in self.home["ingredients"]["hazards"]}

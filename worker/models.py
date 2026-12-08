@@ -11,6 +11,7 @@ water mm. A variable whose unit is unexpected is treated as missing.
 """
 
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .sources import OPEN_METEO_VARIABLES
 
@@ -24,7 +25,8 @@ UNITS = {
     "geopotential_height_700hPa": "m", "geopotential_height_500hPa": "m",
     "dew_point_2m": "°C", "relative_humidity_2m": "%",
     "total_column_integrated_water_vapour": "kg/m²", "precipitation": "mm",
-    "temperature_2m": "°C", "apparent_temperature": "°C", "snowfall": "cm",
+    "temperature_2m": "°C", "apparent_temperature": "°C", "wet_bulb_temperature_2m": "°C",
+    "snowfall": "cm", "snow_depth": "m",
     "categorical_freezing_rain": "", "boundary_layer_height": "m", "visibility": "m",
 }
 SPEEDS = {"wind_speed_10m", "wind_gusts_10m", "wind_speed_850hPa", "wind_speed_500hPa"}
@@ -80,7 +82,16 @@ def merge(hrrr_doc, gfs_doc=None, hrrr_run=None):
     hrrr, hmeta, hbad = _series(hrrr_doc)
     gfs, gmeta, gbad = _series(gfs_doc)
     meta = hmeta or gmeta
-    tz = timezone(timedelta(seconds=int(meta.get("utcOffsetSeconds") or 0)))
+    # Open-Meteo writes every hour with ONE fixed offset: the one in force when the request
+    # is made. So the instant is local time + that offset, but the wall-clock label can be an
+    # hour off across a daylight-saving change (or for a July fixture fetched in December).
+    # Rebuild each label in the place's real time zone; fall back to the fixed offset only if
+    # the zone is unknown.
+    fixed = timezone(timedelta(seconds=int(meta.get("utcOffsetSeconds") or 0)))
+    try:
+        zone = ZoneInfo(meta.get("timezone") or "")
+    except (ZoneInfoNotFoundError, ValueError):
+        zone = fixed
     hours = []
     for t in sorted(set(hrrr) | set(gfs)):
         h = hrrr.get(t)
@@ -92,7 +103,7 @@ def merge(hrrr_doc, gfs_doc=None, hrrr_run=None):
         else:
             continue
         try:
-            when = datetime.fromisoformat(t).replace(tzinfo=tz)
+            when = datetime.fromisoformat(t).replace(tzinfo=fixed).astimezone(zone)
         except ValueError:
             continue
         hours.append({"time": when.isoformat(), "model": model, "run": run, "values": dict(values)})

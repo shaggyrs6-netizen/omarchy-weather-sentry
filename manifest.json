@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "shaggyrs6.weather-sentry",
   "name": "Omarchy Weather Sentry",
-  "version": "0.3.0",
+  "version": "0.5.0",
   "author": "Lee",
   "license": "MIT",
   "description": "Official NWS alerts for up to three saved US locations, first and word for word, then SPC and WPC outlooks and the atmospheric ingredients behind them in plain English. Not a replacement for NOAA Weather Radio or Wireless Emergency Alerts.",
