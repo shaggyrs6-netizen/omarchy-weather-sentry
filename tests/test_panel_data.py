@@ -87,7 +87,14 @@ class MultiLocationFetch(Tmp):
         spc = [u for u in feed.calls if "spc.noaa.gov" in u]
         self.assertEqual(len(spc), 10)                      # day 1: 4, day 2: 4, day 3: 2
         self.assertEqual(len(set(spc)), 10)
+        self.assertEqual(sum("api.weather.gov" in u for u in feed.calls), 1)
+        self.assertEqual([loc["alerts"]["status"] for loc in snap["locations"]], ["ok", "missing", "missing"])
+        refresh(self.dir, [HOME, NASHVILLE, OREGON], now=NOON + 29, fetch=feed)
+        self.assertEqual(sum("api.weather.gov" in u for u in feed.calls), 1)
+        refresh(self.dir, [HOME, NASHVILLE, OREGON], now=NOON + 30, fetch=feed)
+        snap = refresh(self.dir, [HOME, NASHVILLE, OREGON], now=NOON + 60, fetch=feed)
         self.assertEqual(sum("api.weather.gov" in u for u in feed.calls), 3)
+        self.assertEqual([loc["alerts"]["status"] for loc in snap["locations"]], ["ok", "ok", "ok"])
         self.assertEqual(sum("eromap" in u for u in feed.calls), 1)        # rainfall outlook
         wssi = [u for u in feed.calls if "/wssi/" in u]
         self.assertEqual(sorted(wssi), [sources.wssi_url(d) for d in (1, 2, 3)])   # once per day

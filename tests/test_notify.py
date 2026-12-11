@@ -200,10 +200,19 @@ class GateWithRealWorkerLoop(Tmp):
             "id": "urn:test:ffw-1", "status": "Actual", "messageType": "Alert", "event": "Flash Flood Warning",
             "headline": "Flash Flood Warning issued December 6 at 11:41AM CST by NWS Nashville TN",
             "severity": "Severe", "onset": "2026-12-06T11:41:00-06:00", "ends": "2026-12-06T13:45:00-06:00"}}]}
+        first = Recorder()
+        outlook_checks = []
         feed = FakeFeed()
         feed.alerts = warning
-        first = Recorder()
-        self.assertTrue(self.run_worker_once(first, feed))
+
+        def check_delivery_order(url, **kwargs):
+            if "api.weather.gov" not in url and not outlook_checks:
+                self.assertEqual(len(first.calls), 1, "warning must be sent before any outlook fetch")
+                outlook_checks.append(url)
+            return feed(url, **kwargs)
+
+        self.assertTrue(self.run_worker_once(first, check_delivery_order))
+        self.assertTrue(outlook_checks)
         self.assertEqual(len(first.calls), 1)
         self.assertEqual(first.calls[0][7], "Flash Flood Warning")
         second = Recorder()                                  # the restart

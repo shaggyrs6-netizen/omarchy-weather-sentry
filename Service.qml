@@ -29,6 +29,7 @@ Item {
     property var data: ({schema: 2, state: "loading", locations: [], pill: {kind: "loading"}})
     property double now: Date.now() / 1000
     property int crashCount: 0
+    readonly property int retryDelay: crashCount >= 3 ? 600000 : Math.max(1, crashCount * 5) * 1000
     property bool shuttingDown: false
     property string runningCommand: ""
     // The worker emits at least every 5 minutes. Silence for 15 means it has stalled,
@@ -65,17 +66,33 @@ Item {
         }
     }
     onCommandChanged: if (JSON.stringify(root.command) !== root.runningCommand) settleTimer.restart()
-    onWorkerEnabledChanged: if (workerEnabled) restart(); else worker.running = false
+    onWorkerEnabledChanged: {
+        if (workerEnabled) {
+            restart()
+        } else {
+            restartTimer.stop()
+            if (worker.running) {
+                root.intentionalRestart = true
+                worker.running = false
+            }
+        }
+    }
     Component.onCompleted: restart()
     Component.onDestruction: { root.shuttingDown = true; worker.running = false }
 
     Timer { interval: 30000; repeat: true; running: true; onTriggered: root.now = Date.now() / 1000 }
     // Settings can rebind several times while the bar rebuilds.
     Timer { id: settleTimer; interval: 200; onTriggered: root.restart() }
+    function handleWorkerFailure() {
+        root.crashCount++
+        if (root.crashCount >= 3) root.data = {schema: 2, state: "error", locations: [], pill: {kind: "error"}}
+        restartTimer.restart()
+    }
     Timer {
         id: restartTimer
-        interval: 1000 * Math.max(1, root.crashCount * 5)
-        onTriggered: if (!root.shuttingDown && root.workerEnabled && !worker.running && root.crashCount < 3) worker.running = true
+        objectName: "workerRetryTimer"
+        interval: root.retryDelay
+        onTriggered: if (!root.shuttingDown && root.workerEnabled && !worker.running) worker.running = true
     }
     Process {
         id: worker
@@ -85,14 +102,12 @@ Item {
         stderr: null
         onExited: function(code, status) {
             if (root.shuttingDown) return
-            if (root.intentionalRestart || code === 3) {   // our restart, or another worker holds the lock
+            if (root.intentionalRestart) {
                 root.intentionalRestart = false
-                restartTimer.restart()
+                if (root.workerEnabled) restartTimer.restart()
                 return
             }
-            root.crashCount++
-            if (root.crashCount >= 3) root.data = {schema: 2, state: "error", locations: [], pill: {kind: "error"}}
-            restartTimer.restart()
+            if (root.workerEnabled) root.handleWorkerFailure()
         }
     }
     IpcHandler {

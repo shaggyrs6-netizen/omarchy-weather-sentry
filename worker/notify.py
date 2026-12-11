@@ -55,6 +55,10 @@ def _expired(alert, now):
     return False
 
 
+def is_active(alert, now):
+    return alert.get("messageType") != "Cancel" and not _expired(alert, now)
+
+
 def candidates(snapshot, now, warnings=True, watches=True):
     """(alert, location) pairs that may notify, in location then NWS order."""
     if snapshot.get("demo"):
@@ -66,7 +70,7 @@ def candidates(snapshot, now, warnings=True, watches=True):
             continue
         for a in (layer.get("data") or {}).get("alerts") or []:
             aid = a.get("id")
-            if not aid or aid in seen or a.get("messageType") == "Cancel" or _expired(a, now):
+            if not aid or aid in seen or not is_active(a, now):
                 continue
             if (a.get("isWarning") and warnings) or (a.get("isWatch") and watches):
                 seen.add(aid)

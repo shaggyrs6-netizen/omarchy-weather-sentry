@@ -55,7 +55,7 @@
   "location.failed": "Couldn’t finish. Please try again.",
   "location.zip": "ZIP %1",
   "location.city": "%1, %2",
-  "panel.workerError": "The worker stopped after three tries. Alerts are not being checked. Restart the shell with: omarchy restart shell",
+  "panel.workerError": "Alerts are not being checked. The worker will retry every 10 minutes.",
   "panel.loading": "Starting the worker…",
   "panel.workerStalled": "The worker has not reported for over 15 minutes. What is shown may be out of date.",
   "age.justNow": "Updated just now",

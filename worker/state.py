@@ -116,13 +116,15 @@ class Budget:
         write_local(self.path, self.data)
 
     def allowed(self, source, now):
+        return now >= self.next_allowed_at(source, now)
+
+    def next_allowed_at(self, source, now):
         e = self._entry(source)
-        if now < float(e.get("nextAllowedAt", 0) or 0):
-            return False
+        next_at = float(e.get("nextAllowedAt", 0) or 0)
         day = time.strftime("%Y-%m-%d", time.gmtime(now))
         if e.get("day") == day and int(e.get("count", 0)) >= self.daily_caps.get(source, 1000):
-            return False
-        return True
+            next_at = max(next_at, (int(now) // 86400 + 1) * 86400)
+        return next_at
 
     def spend(self, source, now, interval, requests=1):
         """Book `requests` requests and the next normal refresh time. Saved before the request."""
@@ -134,8 +136,10 @@ class Budget:
         e["nextAllowedAt"] = max(float(e.get("nextAllowedAt", 0) or 0), now + interval)
         self.save()
 
-    def success(self, source):
+    def success(self, source, next_allowed_at=None):
         e = self._entry(source)
+        if next_allowed_at is not None:
+            e["nextAllowedAt"] = next_allowed_at
         e["failures"] = 0
         e.pop("httpStatus", None)
         self.save()

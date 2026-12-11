@@ -43,7 +43,7 @@ SCHEMA = 2
 # requests: HTTP requests one refresh makes.
 SOURCES = {
     # per location
-    "nws_alerts": dict(ttl=300, ttl_active=120, max_age=600, cap=1000, requests=1),
+    "nws_alerts": dict(ttl=300, ttl_active=120, ttl_watch=60, max_age=600, cap=1500, requests=1),
     "open_meteo": dict(ttl=3600, ttl_active=1800, max_age=3 * 3600, cap=150, requests=3),
     # NWS HeatRisk (experimental), 7 days per place; NWS updates it about once a day (v2.3)
     "heatrisk": dict(ttl=3 * 3600, ttl_active=3 * 3600, max_age=30 * 3600, cap=20, requests=1),
@@ -59,6 +59,7 @@ SOURCES = {
 }
 PER_LOCATION = ("nws_alerts", "open_meteo", "heatrisk")
 NATIONAL = ("spc_day1", "spc_day2", "spc_day3", "wpc_ero_day1", "wssi_day1", "wssi_day2", "wssi_day3")
+NWS_REQUEST_INTERVAL = 30
 INGREDIENT_WINDOW_HOURS = 12
 LOOP_SLEEP = 30
 HEARTBEAT = 300
@@ -113,9 +114,24 @@ def _fetch_local(name, loc, fetch):
     return merge(hrrr, gfs, run)
 
 
-def refresh(directory, locs, now=None, fetch=get_json, units="us"):
+def alert_interval(cache, now):
+    cfg = SOURCES["nws_alerts"]
+    active = [alert for alert in cache["data"]["alerts"] if notify.is_active(alert, now)] if cache else []
+    if any(alert.get("isWatch") for alert in active):
+        return cfg["ttl_watch"]
+    return cfg["ttl_active"] if active else cfg["ttl"]
+
+
+def refresh(directory, locs, now=None, fetch=get_json, units="us", on_alerts=None):
     """Fetch whatever is due and within budget, then build the snapshot from the cache."""
-    now = time.time() if now is None else now
+    snapshot, _ = _refresh(directory, locs, now, fetch, units, on_alerts)
+    return snapshot
+
+
+def _refresh(directory, locs, now, fetch, units, on_alerts):
+    """Return the snapshot and the next time an NWS poll is eligible."""
+    clock = time.time if now is None else lambda: now
+    started_at = clock()
     directory = private_directory(directory)
     cache_dir = private_directory(directory / "cache")
     caps = {}
@@ -124,6 +140,8 @@ def refresh(directory, locs, now=None, fetch=get_json, units="us"):
             caps.update({f"{name}:{loc['id']}": cfg["cap"] for loc in locs})
         else:
             caps[name] = cfg["cap"]
+    # All point queries share the NWS host limit, including after a restart.
+    caps["nws_alerts"] = 86400 // NWS_REQUEST_INTERVAL
     budget = Budget(directory, caps)
 
     def local_cache(name, loc):
@@ -135,57 +153,107 @@ def refresh(directory, locs, now=None, fetch=get_json, units="us"):
         return c if isinstance(c, dict) and isinstance(c.get("points"), dict) else None
 
     def attempt(key, name, ttl, do):
-        if not budget.allowed(key, now):
+        at = clock()
+        if not budget.allowed(key, at):
             return None
-        budget.spend(key, now, ttl, SOURCES[name]["requests"])   # persisted before any request
+        budget.spend(key, at, ttl, SOURCES[name]["requests"])   # persisted before any request
         try:
             data = do()
         except FeedError as e:
-            budget.failure(key, now, e.code, e.retry_after)
+            budget.failure(key, clock(), e.code, e.retry_after)
             return None
         budget.success(key)
         return data
 
-    # NWS first: an active alert anywhere speeds up everything else.
-    alert_active = False
-    for loc in locs:
-        c = local_cache("nws_alerts", loc)
-        ttl = SOURCES["nws_alerts"]["ttl_active" if c and c["data"]["alerts"] else "ttl"]
-        if not c or now - c["fetchedAt"] >= ttl:
-            data = attempt(f"nws_alerts:{loc['id']}", "nws_alerts", ttl,
-                           lambda loc=loc: _fetch_local("nws_alerts", loc, fetch))
-            if data is not None:
-                c = {"point": point_key(loc), "fetchedAt": now, "data": data}
-                write_local(cache_dir / loc["id"] / "nws_alerts.json", c)
-        alert_active = alert_active or bool(c and c["data"]["alerts"])
+    alerts = {loc["id"]: local_cache("nws_alerts", loc) for loc in locs}
+
+    def alert_deadlines(at):
+        for loc in locs:
+            key = f"nws_alerts:{loc['id']}"
+            cache = alerts[loc["id"]]
+            interval = alert_interval(cache, at)
+            deadline = cache["fetchedAt"] + interval if cache else 0
+            yield (max(deadline, budget.next_allowed_at(key, at)), interval, loc)
+
+    def poll_alerts():
+        at = clock()
+        shared = "nws_alerts"
+        if not budget.allowed(shared, at):
+            return False
+        available = min(alert_deadlines(at), key=lambda item: item[:2], default=None)
+        if available is None or available[0] > at:
+            return False
+        # Earliest deadline first keeps unwatched locations from starving.
+        _, _, loc = available
+        key = f"nws_alerts:{loc['id']}"
+        budget.spend(shared, at, NWS_REQUEST_INTERVAL)
+        budget.spend(key, at, NWS_REQUEST_INTERVAL)
+        try:
+            data = _fetch_local("nws_alerts", loc, fetch)
+        except FeedError as error:
+            finished = clock()
+            budget.failure(key, finished, error.code, error.retry_after)
+            if error.code == 429 or error.retry_after:
+                budget.failure(shared, finished, error.code, max(NWS_REQUEST_INTERVAL, error.retry_after))
+            return False
+        finished = clock()
+        cache = {"point": point_key(loc), "fetchedAt": finished, "data": data}
+        write_local(cache_dir / loc["id"] / "nws_alerts.json", cache)
+        alerts[loc["id"]] = cache
+        budget.success(key, max(at + NWS_REQUEST_INTERVAL, finished + alert_interval(cache, finished)))
+        budget.success(shared)
+        return True
+
+    def deliver_cached_alerts():
+        if on_alerts is not None:
+            at = clock()
+            on_alerts({"locations": [
+                {"id": loc["id"], "name": loc["name"], "alerts": _layer(alerts[loc["id"]], "nws_alerts", at)}
+                for loc in locs
+            ]}, at)
+
+    def fetch_outlook(url, **options):
+        # Recheck between requests so a batch of slow outlooks cannot hold up alerts.
+        if poll_alerts():
+            deliver_cached_alerts()
+        return fetch(url, **options)
+
+    poll_alerts()
+    deliver_cached_alerts()
+    alert_active = any(cache and any(notify.is_active(a, clock()) for a in cache["data"]["alerts"])
+                       for cache in alerts.values())
 
     mode = "ttl_active" if alert_active else "ttl"
     for name in ("open_meteo", "heatrisk"):
         for loc in locs:
             c = local_cache(name, loc)
             ttl = SOURCES[name][mode]
-            if not c or now - c["fetchedAt"] >= ttl:
+            if not c or started_at - c["fetchedAt"] >= ttl:
                 data = attempt(f"{name}:{loc['id']}", name, ttl,
-                               lambda name=name, loc=loc: _fetch_local(name, loc, fetch))
+                               lambda name=name, loc=loc: _fetch_local(name, loc, fetch_outlook))
                 if data is not None:
                     write_local(cache_dir / loc["id"] / f"{name}.json",
-                                {"point": point_key(loc), "fetchedAt": now, "data": data})
+                                {"point": point_key(loc), "fetchedAt": started_at, "data": data})
 
     for name in NATIONAL:
         c = national_cache(name)
         ttl = SOURCES[name][mode]
         missing_point = not c or any(point_key(loc) not in c["points"] for loc in locs)
-        if missing_point or now - c["fetchedAt"] >= ttl:
-            data = attempt(name, name, ttl, lambda name=name: _fetch_national(name, locs, fetch))
+        if missing_point or started_at - c["fetchedAt"] >= ttl:
+            data = attempt(name, name, ttl, lambda name=name: _fetch_national(name, locs, fetch_outlook))
             if data is not None:
-                write_local(cache_dir / "national" / f"{name}.json", {"fetchedAt": now, "points": data})
+                write_local(cache_dir / "national" / f"{name}.json", {"fetchedAt": started_at, "points": data})
 
+    if poll_alerts():
+        deliver_cached_alerts()
     caches = {loc["id"]: {**{n: local_cache(n, loc) for n in PER_LOCATION},
                           **{n: _national_for(national_cache(n), loc) for n in NATIONAL}}
               for loc in locs}
-    snap = build_snapshot(locs, caches, now, units)
+    at = clock()
+    snap = build_snapshot(locs, caches, at, units)
     write_local(directory / "snapshot.json", snap)
-    return snap
+    next_place = min((deadline for deadline, _, _ in alert_deadlines(at)), default=float("inf"))
+    return snap, max(next_place, budget.next_allowed_at("nws_alerts", at))
 
 
 def _national_for(c, loc):
@@ -355,10 +423,12 @@ def _stop(_sig, _frame):
 
 
 def _sleep(seconds, parent):
-    for _ in range(int(seconds * 2)):
-        if stopping or os.getppid() != parent:
+    until = time.monotonic() + seconds
+    while not stopping and os.getppid() == parent:
+        remaining = until - time.monotonic()
+        if remaining <= 0:
             return
-        time.sleep(0.5)
+        time.sleep(min(0.5, remaining))
 
 
 def worker(directory, units="us", notify_warnings=True, notify_watches=True, sender=None, fetch=None):
@@ -369,18 +439,23 @@ def worker(directory, units="us", notify_warnings=True, notify_watches=True, sen
     signal.signal(signal.SIGTERM, _stop)
     parent = os.getppid()
     last, last_emit = None, 0.0
+
+    def send_alerts(snapshot, now):
+        notify.notify_new(directory, snapshot, now=now, warnings=notify_warnings,
+                          watches=notify_watches, sender=sender or notify.send)
+
     try:
         while not stopping and os.getppid() == parent:
+            cycle_started = time.monotonic()
             locs = saved.load(directory)
-            snap = refresh(directory, locs, units=units, fetch=fetch or get_json)
             # Only the long-running worker notifies; once, demo and replay never do.
-            notify.notify_new(directory, snap, warnings=notify_warnings, watches=notify_watches,
-                              sender=sender or notify.send)
+            snap, next_alert_at = _refresh(directory, locs, None, fetch or get_json, units, send_alerts)
             key = json.dumps({k: v for k, v in snap.items() if k != "generatedAt"}, sort_keys=True)
             if key != last or time.time() - last_emit >= HEARTBEAT:
                 emit(snap)
                 last, last_emit = key, time.time()
-            _sleep(LOOP_SLEEP, parent)
+            cycle_wait = LOOP_SLEEP - (time.monotonic() - cycle_started)
+            _sleep(max(0, min(cycle_wait, next_alert_at - time.time())), parent)
     finally:
         lock.release()
     return 0

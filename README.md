@@ -112,7 +112,7 @@ these fixed HTTPS hosts, with timeouts, size limits and no redirects:
 
 | Host | What | How often |
 | --- | --- | --- |
-| `api.weather.gov` | Active alerts for each saved place | Every 5 minutes; every 2 while an alert is active |
+| `api.weather.gov` | Active alerts for each saved place | Targets 5 minutes normally, 2 minutes during other active alerts, and 1 minute during a watch. Places share one request slot every 30 seconds. |
 | `www.spc.noaa.gov` | Convective outlooks, days 1 to 3 (national files, tested locally) | Every 30 to 60 minutes; day 1 every 15 while an alert is active |
 | `www.wpc.ncep.noaa.gov` | Excessive rainfall outlook, day 1, and Winter Storm Severity Index, days 1 to 3 (national files, about 0.6 MB each) | Every 30 minutes (rainfall); hourly to every 2 hours (winter) |
 | `api.open-meteo.com` | HRRR and GFS model values for each saved place, and HRRR run time | Hourly; every 30 minutes while an alert is active |
@@ -120,6 +120,7 @@ these fixed HTTPS hosts, with timeouts, size limits and no redirects:
 
 - **What's shared:** city and ZIP searches run locally. NWS and Open-Meteo receive the saved coordinates rounded to 4 decimal places, which are used to look up alerts and model data. Saved names stay local.
 - **Request budget:** the budget is saved to disk before every request. Failures back off from 20 seconds to 10 minutes, and any `Retry-After` a server sends is honoured.
+- **Alert delivery:** the worker checks for new warnings and watches before refreshing outlooks, and checks again when a poll is due between outlook requests. Several watched places can take longer because they share the NWS request limit.
 - **Daily caps:** each source has a daily cap. With three places the worst case is about 430 Open-Meteo requests a day, well under its free limit.
 - **Where data lives:** cached responses and the request budget stay in `~/.local/state/weather-sentry/`, readable only by you.
 - **Safe text:** text from the network is only ever shown as plain text, never as markup, and is passed to notifications as separate arguments, never through a shell.
@@ -128,12 +129,12 @@ these fixed HTTPS hosts, with timeouts, size limits and no redirects:
 
 - **Plugin status:** `qs ipc -i <instance> call shaggyrs6.weather-sentry.service status` prints the worker state, settings and data status for each place. The instance comes from `qs list --all`.
 - **"No alert data":** NWS alerts for at least one place are older than 10 minutes. Check your network, and use weather.gov or local media meanwhile.
-- **"Worker stopped":** the worker failed three times. Run `omarchy restart shell`. If it persists, run `python3 $P once` to see the error.
+- **"Worker stopped":** the worker encountered repeated failures. It keeps retrying every 10 minutes. Restarting the shell starts an immediate retry cycle.
 
 ## Development
 
 ```bash
-./bin/test        # 147 offline tests and manifest validation; exit 0 = pass
+./bin/test        # offline tests and manifest validation; exit 0 = pass
 ./bin/test-gui    # isolated Qt test of the pill and panel; writes screenshots/
 python3 worker/sentry.py demo     # the 6 December 2026 storm replay as JSON
 python3 worker/sentry.py demo --winter   # the 8 December 2026 winter replay as JSON

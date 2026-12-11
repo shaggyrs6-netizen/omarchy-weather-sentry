@@ -320,11 +320,36 @@ ShellRoot {
         }
 
         // One driver so a failed check (which throws) stops the run before PASS prints.
+        function step10_worker_recovers_after_repeated_failures() {
+            svc.stateDirectory = Quickshell.env("WS_TEST_LOCATION_STATE") + "-recovery"
+            wait(250)  // let the command change settle before enabling the worker
+            svc.workerEnabled = true
+            try {
+                var retry = findChild(svc, "workerRetryTimer")
+                svc.handleWorkerFailure()
+                compare(retry.interval, 5000)
+                svc.handleWorkerFailure()
+                compare(retry.interval, 10000)
+                for (var i = 0; i < 4; i++) svc.handleWorkerFailure()
+                compare(svc.pill.kind, "error")
+                compare(retry.interval, 600000)
+                verify(retry.running)
+                retry.stop()
+                retry.triggered()  // simulate expiry of the ten-minute timer
+                tryCompare(svc, "crashCount", 0, 5000)
+                compare(svc.pill.kind, "configure")
+                compare(retry.interval, 1000)
+            } finally {
+                svc.workerEnabled = false
+            }
+        }
+
         function test_all() {
             var steps = [step1_alert_pill_and_panel, step2_other_location_shows_missing_layers,
                          step3_pill_states, step4_stalled_worker_never_reads_as_current,
                          step5_markup_is_never_rendered, step7_settings_reach_the_worker,
-                         step9_winter_outlook_and_card, step6_configure_and_bad_input, step8_search_and_save_location]
+                         step9_winter_outlook_and_card, step6_configure_and_bad_input,
+                         step8_search_and_save_location, step10_worker_recovers_after_repeated_failures]
             var done = 0
             try {
                 for (var i = 0; i < steps.length; i++) { steps[i](); done++ }

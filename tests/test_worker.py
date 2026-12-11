@@ -8,6 +8,7 @@ import stat
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from datetime import datetime
 from pathlib import Path
 
@@ -17,7 +18,7 @@ from worker import sources  # noqa: E402
 from worker.geo import features_containing  # noqa: E402
 from worker.models import merge  # noqa: E402
 from worker.net import FeedError, get_json, parse_response, parse_retry_after  # noqa: E402
-from worker.sentry import NATIONAL, PER_LOCATION, SOURCES, refresh  # noqa: E402
+from worker.sentry import NATIONAL, PER_LOCATION, SOURCES, _refresh, alert_interval, refresh  # noqa: E402
 from worker.state import BACKOFF_SECONDS, Budget, WorkerLock  # noqa: E402
 
 FIX = ROOT / "tests" / "fixtures" / "2026-12-06"
@@ -241,8 +242,75 @@ class StateAndBudget(unittest.TestCase):
         refresh(self.dir, [HOME], now=NOON, fetch=feed)
         first = len(feed.calls)
         self.assertEqual(first, sum(s["requests"] for s in SOURCES.values()))   # 15 for one place
-        refresh(self.dir, [HOME], now=NOON + 60, fetch=feed)
+        refresh(self.dir, [HOME], now=NOON + 59, fetch=feed)
         self.assertEqual(len(feed.calls), first)
+
+    def test_new_watch_immediately_changes_the_next_poll(self):
+        feed = FakeFeed()
+        feed.alerts = {"features": []}
+        refresh(self.dir, [HOME], now=NOON, fetch=feed)
+        feed.alerts = watch_feed()
+        for elapsed, count in ((299, 1), (300, 2), (359, 2), (360, 3)):
+            refresh(self.dir, [HOME], now=NOON + elapsed, fetch=feed)
+            self.assertEqual(sum("api.weather.gov" in u for u in feed.calls), count)
+
+    def test_expired_or_cancelled_watches_do_not_accelerate_polling(self):
+        cancelled = {"isWatch": True, "messageType": "Cancel"}
+        expired = {"isWatch": True, "ends": "2026-12-06T07:59:59-06:00"}
+        self.assertEqual(alert_interval({"data": {"alerts": [cancelled, expired]}}, NOON), 300)
+        warning = {"isWarning": True, "messageType": "Alert"}
+        self.assertEqual(alert_interval({"data": {"alerts": [cancelled, expired, warning]}}, NOON), 120)
+
+    def test_shared_retry_after_blocks_other_locations(self):
+        second = dict(HOME, id="second", lat=40)
+        feed = FakeFeed(fail={"api.weather.gov": FeedError(429, 120)})
+        for elapsed in (0, 30, 60, 119):
+            refresh(self.dir, [HOME, second], now=NOON + elapsed, fetch=feed)
+        self.assertEqual(sum("api.weather.gov" in u for u in feed.calls), 1)
+        refresh(self.dir, [HOME, second], now=NOON + 120, fetch=feed)
+        self.assertEqual(sum("api.weather.gov" in u for u in feed.calls), 2)
+
+    def test_watch_is_polled_between_slow_outlook_requests(self):
+        now = NOON
+        fetches = []
+        feed = FakeFeed()
+        feed.alerts = watch_feed()
+
+        def slow_feed(url, **kwargs):
+            nonlocal now
+            if "api.weather.gov" in url:
+                fetches.append(("nws", now))
+            else:
+                fetches.append(("outlook", now))
+                now += 30
+            return feed(url, **kwargs)
+
+        def sent(snapshot, at):
+            self.assertEqual(snapshot["locations"][0]["alerts"]["status"], "ok")
+            fetches.append(("send", at))
+
+        with patch("worker.sentry.time.time", side_effect=lambda: now):
+            refresh(self.dir, [HOME], fetch=slow_feed, on_alerts=sent)
+        self.assertEqual(fetches[:7], [
+            ("nws", NOON), ("send", NOON), ("outlook", NOON), ("outlook", NOON + 30),
+            ("nws", NOON + 60), ("send", NOON + 60), ("outlook", NOON + 60),
+        ])
+
+    def test_next_watch_poll_tracks_the_end_of_the_previous_request(self):
+        now = NOON
+        feed = FakeFeed()
+        feed.alerts = watch_feed()
+
+        def fetch(url, **kwargs):
+            nonlocal now
+            if "api.weather.gov" in url:
+                now += 4
+            return feed(url, **kwargs)
+
+        with patch("worker.sentry.time.time", side_effect=lambda: now):
+            _, next_poll = _refresh(self.dir, [HOME], None, fetch, "us", None)
+        self.assertEqual(next_poll, NOON + 64)
+        self.assertGreaterEqual(SOURCES["nws_alerts"]["cap"], 86400 // SOURCES["nws_alerts"]["ttl_watch"])
 
     def test_budget_survives_restart(self):
         feed = FakeFeed()
@@ -295,8 +363,15 @@ class StateAndBudget(unittest.TestCase):
 
     def test_cache_for_another_point_is_ignored(self):
         refresh(self.dir, [HOME], now=NOON, fetch=FakeFeed())
-        snap = refresh(self.dir, [dict(HOME, lat=40.0, lon=-90.0)], now=NOON + 60, fetch=FakeFeed())
+        snap = refresh(self.dir, [dict(HOME, lat=40.0, lon=-90.0)], now=NOON + 30, fetch=FakeFeed())
         self.assertEqual(snap["locations"][0]["alerts"]["status"], "missing")   # old point not reused
+
+
+def watch_feed():
+    return {"features": [{"properties": {
+        "id": "urn:test:watch", "event": "Tornado Watch", "status": "Actual", "messageType": "Alert",
+        "ends": "2026-12-06T18:00:00-06:00",
+    }}]}
 
 
 if __name__ == "__main__":
