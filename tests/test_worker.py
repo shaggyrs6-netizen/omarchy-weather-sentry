@@ -133,6 +133,13 @@ class Net(unittest.TestCase):
 
 
 class Parsers(unittest.TestCase):
+    def test_bad_alert_payload_is_not_an_all_clear(self):
+        for bad in ({}, None, [], {"features": None}, {"features": {}},
+                    {"features": [None]}, {"features": [{"properties": {"status": "Actual"}}]}):
+            with self.subTest(bad=bad), self.assertRaises(FeedError):
+                sources.parse_nws_alerts(bad)
+        self.assertEqual(sources.parse_nws_alerts({"features": []}), [])
+
     def test_alerts_verbatim_in_nws_order(self):
         raw = load("nws_alerts.json")["features"]
         alerts = sources.parse_nws_alerts(load("nws_alerts.json"))
@@ -202,6 +209,31 @@ class StateAndBudget(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_malformed_refresh_keeps_previous_watch_until_stale(self):
+        feed = FakeFeed()
+        feed.alerts = watch_feed()
+        refresh(self.dir, [HOME], now=NOON, fetch=feed)
+        feed.alerts = {"features": None}
+        snap = refresh(self.dir, [HOME], now=NOON + 61, fetch=feed)
+        self.assertEqual(snap["pill"]["text"], "Tornado Watch")
+        self.assertEqual(snap["locations"][0]["alerts"]["fetchedAt"], NOON)
+        snap = refresh(self.dir, [HOME], now=NOON + 601, fetch=feed)
+        self.assertEqual(snap["pill"]["kind"], "nodata")
+        self.assertEqual(snap["locations"][0]["alerts"]["status"], "stale")
+
+    def test_expired_and_cancelled_alerts_leave_all_views(self):
+        feed = FakeFeed()
+        feed.alerts = watch_feed()
+        watch = feed.alerts["features"][0]["properties"]
+        watch["expires"] = "2026-12-06T08:00:15-06:00"
+        feed.alerts["features"].append({"properties": dict(watch, id="cancel", messageType="Cancel")})
+        first = refresh(self.dir, [HOME], now=NOON, fetch=feed)
+        self.assertEqual(len(first["locations"][0]["alerts"]["data"]["alerts"]), 1)
+        later = refresh(self.dir, [HOME], now=NOON + 15, fetch=feed)
+        self.assertEqual(later["locations"][0]["alerts"]["data"]["alerts"], [])
+        self.assertNotEqual(later["pill"]["kind"], "alert")
+        self.assertEqual(later["notify"], [])
+
     def test_snapshot_and_permissions(self):
         snap = refresh(self.dir, [HOME], now=NOON, fetch=FakeFeed())
         self.assertEqual(stat.S_IMODE(os.stat(self.dir).st_mode), 0o700)
@@ -234,7 +266,8 @@ class StateAndBudget(unittest.TestCase):
         feed = FakeFeed()
         feed.alerts = doc
         snap = refresh(self.dir, [HOME], now=NOON, fetch=feed)
-        self.assertEqual(len(snap["locations"][0]["alerts"]["data"]["alerts"]), 6)
+        # The first fixture entry is a cancellation, even after changing its event name.
+        self.assertEqual(len(snap["locations"][0]["alerts"]["data"]["alerts"]), 5)
         self.assertEqual(snap["notify"], [])
 
     def test_no_requests_while_cache_is_fresh(self):

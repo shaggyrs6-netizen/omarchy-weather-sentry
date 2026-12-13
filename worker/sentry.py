@@ -204,13 +204,18 @@ def _refresh(directory, locs, now, fetch, units, on_alerts):
         budget.success(shared)
         return True
 
+    def snapshot_at(at):
+        caches = {loc["id"]: {**{n: local_cache(n, loc) for n in PER_LOCATION},
+                              **{n: _national_for(national_cache(n), loc) for n in NATIONAL}}
+                  for loc in locs}
+        return build_snapshot(locs, caches, at, units)
+
     def deliver_cached_alerts():
         if on_alerts is not None:
             at = clock()
-            on_alerts({"locations": [
-                {"id": loc["id"], "name": loc["name"], "alerts": _layer(alerts[loc["id"]], "nws_alerts", at)}
-                for loc in locs
-            ]}, at)
+            early = snapshot_at(at)
+            early["refreshing"] = True
+            on_alerts(early, at)
 
     def fetch_outlook(url, **options):
         # Recheck between requests so a batch of slow outlooks cannot hold up alerts.
@@ -235,7 +240,7 @@ def _refresh(directory, locs, now, fetch, units, on_alerts):
                     write_local(cache_dir / loc["id"] / f"{name}.json",
                                 {"point": point_key(loc), "fetchedAt": started_at, "data": data})
 
-    for name in NATIONAL:
+    for name in (NATIONAL if locs else ()):
         c = national_cache(name)
         ttl = SOURCES[name][mode]
         missing_point = not c or any(point_key(loc) not in c["points"] for loc in locs)
@@ -246,11 +251,8 @@ def _refresh(directory, locs, now, fetch, units, on_alerts):
 
     if poll_alerts():
         deliver_cached_alerts()
-    caches = {loc["id"]: {**{n: local_cache(n, loc) for n in PER_LOCATION},
-                          **{n: _national_for(national_cache(n), loc) for n in NATIONAL}}
-              for loc in locs}
     at = clock()
-    snap = build_snapshot(locs, caches, at, units)
+    snap = snapshot_at(at)
     write_local(directory / "snapshot.json", snap)
     next_place = min((deadline for deadline, _, _ in alert_deadlines(at)), default=float("inf"))
     return snap, max(next_place, budget.next_allowed_at("nws_alerts", at))
@@ -277,9 +279,9 @@ def _layer(c, name, now):
 
 
 def ingredient_window(hours, now, length=INGREDIENT_WINDOW_HOURS):
-    start = now - 3600
+    # Include the current instant, never the preceding hour. Use elapsed time across DST.
     return [h for h in hours
-            if start <= datetime.fromisoformat(h["time"]).timestamp() < now + length * 3600]
+            if now <= datetime.fromisoformat(h["time"]).timestamp() < now + length * 3600]
 
 
 def build_location(loc, cache, now, units="us"):
@@ -292,16 +294,28 @@ def build_location(loc, cache, now, units="us"):
            "wssi": {"days": [dict(day=d, **_layer(cache.get(f"wssi_day{d}"), f"wssi_day{d}", now))
                              for d in (1, 2, 3)]},
            "heatrisk": _layer(cache.get("heatrisk"), "heatrisk", now)}
+    layer = out["alerts"]
+    if layer["status"] == "ok":
+        layer["data"] = {"alerts": [
+            dict(alert, validUntil=notify.expires_at(alert), level=summary.alert_level(alert),
+                 priority=summary.alert_priority(alert))
+            for alert in layer["data"]["alerts"] if notify.is_active(alert, now)
+        ]}
     om = _layer(cache.get("open_meteo"), "open_meteo", now)
-    hours = add_derived(ingredient_window(om["data"]["hours"], now)) if om["data"] else []
+    series = om["data"]["hours"] if om["data"] else []
+    hours = add_derived(ingredient_window(series, now))
+    # Snowfall is reported for the preceding hour. At exactly noon the first
+    # accumulation to include ends at 1 pm, while noon's temperature is current.
+    accumulations = [h for h in series
+                     if now < datetime.fromisoformat(h["time"]).timestamp() <= now + INGREDIENT_WINDOW_HOURS * 3600]
     status = om["status"] if om["status"] != "ok" or hours else "missing"
-    rule_results = evaluate(hours, units) if hours else []
+    rule_results = evaluate(hours, units, accumulations=accumulations) if hours else []
     spc_day1 = out["spc"]["days"][0]
     out["ingredients"] = {
         "status": status, "fetchedAt": om["fetchedAt"],
         "models": sorted({hazards.model_label(h) for h in hours}),
         "hazards": hazards.build(hours, rule_results, spc_day1, out["wpc"], units,
-                                 out["wssi"]["days"][0], out["heatrisk"]),
+                                 out["wssi"]["days"][0], out["heatrisk"], accumulations=accumulations),
         "timeline": hazards.timeline(hours, rule_results, spc_day1),
     }
     return out
@@ -440,7 +454,19 @@ def worker(directory, units="us", notify_warnings=True, notify_watches=True, sen
     parent = os.getppid()
     last, last_emit = None, 0.0
 
+    def publish(snapshot):
+        nonlocal last, last_emit
+        key = {k: v for k, v in snapshot.items() if k not in ("generatedAt", "refreshing")}
+        if snapshot.get("refreshing"):
+            if key != last:
+                emit(snapshot)
+                last = None  # always follow a provisional update with a completed snapshot
+        elif key != last or time.time() - last_emit >= HEARTBEAT:
+            emit(snapshot)
+            last, last_emit = key, time.time()
+
     def send_alerts(snapshot, now):
+        publish(snapshot)
         notify.notify_new(directory, snapshot, now=now, warnings=notify_warnings,
                           watches=notify_watches, sender=sender or notify.send)
 
@@ -450,10 +476,7 @@ def worker(directory, units="us", notify_warnings=True, notify_watches=True, sen
             locs = saved.load(directory)
             # Only the long-running worker notifies; once, demo and replay never do.
             snap, next_alert_at = _refresh(directory, locs, None, fetch or get_json, units, send_alerts)
-            key = json.dumps({k: v for k, v in snap.items() if k != "generatedAt"}, sort_keys=True)
-            if key != last or time.time() - last_emit >= HEARTBEAT:
-                emit(snap)
-                last, last_emit = key, time.time()
+            publish(snap)
             cycle_wait = LOOP_SLEEP - (time.monotonic() - cycle_started)
             _sleep(max(0, min(cycle_wait, next_alert_at - time.time())), parent)
     finally:

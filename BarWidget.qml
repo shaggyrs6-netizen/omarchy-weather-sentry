@@ -13,7 +13,7 @@ BarWidget {
     settings: null
     readonly property var svc: bar && bar.shell ? bar.shell.serviceFor(moduleName) : null
     readonly property var pill: svc ? svc.pill : {kind: "loading"}
-    readonly property var snapshot: svc ? svc.data : ({state: "loading", locations: []})
+    readonly property var snapshot: svc ? svc.snapshot : ({state: "loading", locations: []})
     readonly property int locationCount: (snapshot.locations || []).length
     readonly property color foreground: bar ? bar.barForeground : Commons.Color.foreground
     // Colour follows the official alert type only (safety rule 1).

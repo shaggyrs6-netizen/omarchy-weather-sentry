@@ -9,6 +9,38 @@ function plain(value, limit) {
 
 function number(value) { return typeof value === "number" && isFinite(value) }
 
+// Re-evaluate alert freshness even during a slow refresh or a frozen worker.
+// Keep the original object while current so the panel retains its expanded items.
+function currentAlerts(snapshot, now) {
+    if (snapshot.demo || snapshot.state !== "ok") return snapshot
+    var changed = false
+    var locations = snapshot.locations.map(function(loc) {
+        var layer = loc.alerts
+        if (!layer || layer.status !== "ok") return loc
+        var stale = !number(layer.fetchedAt) || now - layer.fetchedAt > 600
+        var active = layer.data.alerts.filter(function(alert) {
+            return !number(alert.validUntil) || now < alert.validUntil
+        })
+        if (!stale && active.length === layer.data.alerts.length) return loc
+        changed = true
+        return Object.assign({}, loc, {alerts: {
+            status: stale ? "stale" : "ok", fetchedAt: layer.fetchedAt,
+            data: stale ? null : {alerts: active}
+        }})
+    })
+    if (!changed) return snapshot
+    var best = null
+    for (var loc of locations) {
+        if (loc.alerts.status !== "ok") continue
+        for (var alert of loc.alerts.data.alerts) {
+            if (!best || alert.priority > best.priority)
+                best = {kind: "alert", text: alert.event, level: alert.level, priority: alert.priority,
+                        locationId: loc.id, locationName: loc.name}
+        }
+    }
+    return Object.assign({}, snapshot, {locations: locations, pill: best || {kind: "nodata"}})
+}
+
 function validSnapshot(v) {
     return !!v && v.schema === 2 && typeof v.state === "string" && number(v.generatedAt)
         && Array.isArray(v.locations) && v.locations.length <= 3 && !!v.pill

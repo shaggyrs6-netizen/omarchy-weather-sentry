@@ -26,7 +26,8 @@ Item {
         .concat(!root.demo && !root.notifyWatches ? ["--no-notify-watches"] : [])
         .concat(root.stateDirectory ? ["--state-dir", root.stateDirectory] : [])
 
-    property var data: ({schema: 2, state: "loading", locations: [], pill: {kind: "loading"}})
+    property var received: ({schema: 2, state: "loading", locations: [], pill: {kind: "loading"}})
+    readonly property var snapshot: Safe.currentAlerts(received, now)
     property double now: Date.now() / 1000
     property int crashCount: 0
     readonly property int retryDelay: crashCount >= 3 ? 600000 : Math.max(1, crashCount * 5) * 1000
@@ -34,17 +35,18 @@ Item {
     property string runningCommand: ""
     // The worker emits at least every 5 minutes. Silence for 15 means it has stalled,
     // and nothing it said earlier can be trusted as current.
-    readonly property bool stalled: Safe.number(data.generatedAt) && now - data.generatedAt > 900
-    readonly property var pill: data.state === "error" ? {kind: "error"}
-        : stalled ? {kind: "nodata"} : (data.pill || {kind: "loading"})
+    readonly property bool stalled: Safe.number(snapshot.generatedAt) && now - snapshot.generatedAt > 900
+    readonly property var pill: snapshot.state === "error" ? {kind: "error"}
+        : stalled ? {kind: "nodata"} : (snapshot.pill || {kind: "loading"})
 
     function apply(line) {
         if (line.length > 2000000) return false
         try {
             var value = JSON.parse(line)
             if (!Safe.validSnapshot(value)) return false
-            root.data = value
-            root.crashCount = 0
+            root.received = value
+            if (worker.running) watchdog.restart()
+            if (!value.refreshing) root.crashCount = 0
             return true
         } catch (e) {
             return false
@@ -57,7 +59,7 @@ Item {
         root.runningCommand = JSON.stringify(root.command)
         root.crashCount = 0
         // Never carry one mode's data (demo or live) into the other.
-        root.data = {schema: 2, state: "loading", locations: [], pill: {kind: "loading"}}
+        root.received = {schema: 2, state: "loading", locations: [], pill: {kind: "loading"}}
         if (worker.running) {
             root.intentionalRestart = true
             worker.running = false
@@ -85,8 +87,19 @@ Item {
     Timer { id: settleTimer; interval: 200; onTriggered: root.restart() }
     function handleWorkerFailure() {
         root.crashCount++
-        if (root.crashCount >= 3) root.data = {schema: 2, state: "error", locations: [], pill: {kind: "error"}}
+        if (root.crashCount >= 3) root.received = {schema: 2, state: "error", locations: [], pill: {kind: "error"}}
         restartTimer.restart()
+    }
+    // Also covers a worker which never emitted its first valid snapshot.
+    Timer {
+        id: watchdog
+        objectName: "workerWatchdog"
+        interval: 900000
+        onTriggered: {
+            if (!root.workerEnabled || !worker.running || root.shuttingDown || root.intentionalRestart) return
+            root.received = {schema: 2, state: "error", locations: [], pill: {kind: "error"}}
+            worker.signal(9)  // a stuck worker may never handle SIGTERM; onExited schedules recovery
+        }
     }
     Timer {
         id: restartTimer
@@ -98,9 +111,11 @@ Item {
         id: worker
         command: root.command
         running: false
+        onStarted: watchdog.restart()
         stdout: SplitParser { splitMarker: "\n"; onRead: function(line) { root.apply(line) } }
         stderr: null
         onExited: function(code, status) {
+            watchdog.stop()
             if (root.shuttingDown) return
             if (root.intentionalRestart) {
                 root.intentionalRestart = false
@@ -113,10 +128,10 @@ Item {
     IpcHandler {
         target: "shaggyrs6.weather-sentry.service"
         function status(): string {
-            return JSON.stringify({state: root.data.state, demo: root.demo, units: root.units,
+            return JSON.stringify({state: root.snapshot.state, demo: root.demo, units: root.units,
                 notifyWarnings: root.notifyWarnings, notifyWatches: root.notifyWatches, workerRunning: worker.running,
                 stalled: root.stalled, crashCount: root.crashCount, pill: root.pill,
-                locations: (root.data.locations || []).map(function(l) {
+                locations: (root.snapshot.locations || []).map(function(l) {
                     return {id: l.id, alerts: l.alerts.status, ingredients: l.ingredients.status}
                 })})
         }

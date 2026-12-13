@@ -44,19 +44,21 @@ def _escape_markup(text):
     return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def _expired(alert, now):
+def expires_at(alert):
+    deadlines = []
     for key in ("ends", "expires"):
         value = alert.get(key)
         if value:
             try:
-                return datetime.fromisoformat(value).timestamp() <= now
-            except ValueError:
-                return False
-    return False
+                deadlines.append(datetime.fromisoformat(value).timestamp())
+            except (TypeError, ValueError, OverflowError):
+                return 0
+    return min(deadlines, default=None)
 
 
 def is_active(alert, now):
-    return alert.get("messageType") != "Cancel" and not _expired(alert, now)
+    deadline = expires_at(alert)
+    return alert.get("messageType") != "Cancel" and (deadline is None or deadline > now)
 
 
 def candidates(snapshot, now, warnings=True, watches=True):

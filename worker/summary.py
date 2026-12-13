@@ -29,6 +29,11 @@ def alert_level(alert):
     return {3: "warning", 2: "watch", 1: "advisory"}.get(k, "statement")
 
 
+def alert_priority(alert):
+    kind, severity = alert_rank(alert)
+    return kind * 10 + severity
+
+
 def pill(locations):
     """locations: snapshot location dicts in saved order."""
     if not locations:

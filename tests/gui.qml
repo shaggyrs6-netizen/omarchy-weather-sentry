@@ -45,7 +45,7 @@ ShellRoot {
             Sentry.SentryPanel {
                 id: panel
                 x: 20; y: 20; width: 420
-                snapshot: svc.data
+                snapshot: svc.snapshot
                 now: svc.now
                 stalled: svc.stalled
                 helperPath: svc.helper
@@ -175,6 +175,19 @@ ShellRoot {
         }
 
         function step4_stalled_worker_never_reads_as_current() {
+            var live = clone(demo)
+            delete live.demo
+            live.locations = [live.locations[0]]
+            live.locations[0].alerts.data.alerts[0].validUntil = live.generatedAt + 60
+            live.locations[0].alerts.data.alerts[1].validUntil = live.generatedAt + 7200
+            load(live)
+            svc.now = live.generatedAt + 61
+            compare(svc.pill.text, "Flood Watch")
+            compare(texts(panel, "alertEvent"), ["Flood Watch"])
+            svc.now = live.generatedAt + 541
+            compare(svc.pill.kind, "nodata")
+            compare(texts(panel, "alertEvent"), [])
+            compare(svc.snapshot.locations[0].alerts.status, "stale")
             load(demo)
             svc.now = demo.generatedAt + 901
             compare(svc.pill.kind, "nodata")
@@ -209,7 +222,7 @@ ShellRoot {
             verify(!svc.apply(JSON.stringify({schema: 1, state: "ok"})))
             verify(!svc.apply(JSON.stringify({schema: 2, state: "ok", generatedAt: 1, pill: {kind: "quiet"},
                                               locations: [{}, {}, {}, {}]})))
-            compare(svc.data.state, "configure")         // bad lines change nothing
+            compare(svc.snapshot.state, "configure")         // bad lines change nothing
 
         }
 
@@ -339,6 +352,17 @@ ShellRoot {
                 tryCompare(svc, "crashCount", 0, 5000)
                 compare(svc.pill.kind, "configure")
                 compare(retry.interval, 1000)
+                var watchdog = findChild(svc, "workerWatchdog")
+                verify(watchdog.running)
+                compare(watchdog.interval, 900000)
+                watchdog.triggered()
+                tryCompare(svc, "crashCount", 1, 3000)
+                compare(svc.pill.kind, "error")
+                verify(retry.running)
+                retry.stop()
+                retry.triggered()
+                tryCompare(svc, "crashCount", 0, 5000)
+                compare(svc.pill.kind, "configure")
             } finally {
                 svc.workerEnabled = false
             }

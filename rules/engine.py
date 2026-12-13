@@ -15,11 +15,18 @@ def model_label(hour, derived=False):
     return f"derived from {label}" if derived else label
 
 
+def complete_window(hours):
+    if len(hours) != 12:
+        return False
+    stamps = [datetime.fromisoformat(h["time"]).timestamp() for h in hours]
+    return all(b - a == 3600 for a, b in zip(stamps, stamps[1:]))
+
+
 def evaluate_rule(rule, hours):
     """Return {"id", "group", "status": fires|quiet|missing, "hour", "values"}."""
     usable = [h for h in hours if all(h["values"].get(n) is not None for n in rule.needs)]
     base = {"id": rule.id, "group": rule.group}
-    if not usable:
+    if not usable or (rule.how == "sum" and not complete_window(usable)):
         return {**base, "status": "missing"}
     if rule.when:
         usable = [h for h in usable if rule.when(h["values"])]
@@ -64,11 +71,12 @@ def render(rule, result, units="us"):
     return f"{rule.template.format(**filled)} ({model_label(h, rule.derived)})"
 
 
-def evaluate(hours, units="us"):
+def evaluate(hours, units="us", *, accumulations=None):
     """All rules over the window. Missing rules are listed, never silently dropped."""
     out = []
     for rule in RULES:
-        r = evaluate_rule(rule, hours)
+        window = accumulations if rule.how == "sum" and accumulations is not None else hours
+        r = evaluate_rule(rule, window)
         item = {"id": r["id"], "group": r["group"], "status": r["status"], "short": rule.short}
         if r["status"] == "fires":
             h = r["hour"]

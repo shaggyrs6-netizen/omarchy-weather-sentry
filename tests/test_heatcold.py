@@ -50,7 +50,7 @@ class HeatReplay(unittest.TestCase):
             "Highest temperature": ("94 °F", "3 PM"),
             "Highest feels-like temperature (Open-Meteo)": ("108 °F", "3 PM"),
             "Highest wet-bulb temperature (Open-Meteo)": ("83 °F", "2 PM"),
-            "Lowest temperature": ("84 °F", "9 AM"),
+            "Lowest temperature": ("85 °F", "9 PM"),
             "Lowest feels-like temperature (Open-Meteo)": ("96 °F", "8 PM"),
         })
 

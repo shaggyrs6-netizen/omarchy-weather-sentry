@@ -117,7 +117,9 @@ class MultiLocationFetch(Tmp):
         self.assertLess(per_day, 10_000)                    # Open-Meteo free daily limit
 
     def test_no_locations_is_configure(self):
-        snap = refresh(self.dir, [], now=NOON, fetch=FakeFeed())
+        feed = FakeFeed()
+        snap = refresh(self.dir, [], now=NOON, fetch=feed)
+        self.assertEqual(feed.calls, [])
         self.assertEqual((snap["state"], snap["pill"]["kind"]), ("configure", "configure"))
 
 
@@ -240,12 +242,12 @@ class HazardCards(unittest.TestCase):
     def test_timeline_marks_inside_window(self):
         tl = self.home["ingredients"]["timeline"]
         self.assertEqual([m["label"] for m in tl["marks"]],
-                         ["Moist air", "Cap gone", "Strong cap", "Low-level jet", "Shear"])
+                         ["Cap gone", "Moist air", "Strong cap", "Low-level jet", "Shear"])
         self.assertTrue(all(tl["start"] <= m["time"] <= tl["end"] for m in tl["marks"]))
         self.assertEqual(tl["outlookValid"], "2026-12-06T16:30:00+00:00")
         # SPC times are UTC; the legend shows them in the location's own time (CST).
         self.assertEqual(tl["outlookLabel"], "10:30 AM to 6 AM")
-        self.assertEqual([t["label"] for t in tl["ticks"]], ["12 PM", "3 PM", "6 PM", "9 PM"])
+        self.assertEqual([t["label"] for t in tl["ticks"]], ["3 PM", "6 PM", "9 PM"])
 
 
 class Demo(unittest.TestCase):

@@ -7,7 +7,7 @@ Official labels are copied verbatim from SPC or WPC. Nothing here changes them.
 from dataclasses import dataclass
 from datetime import datetime
 
-from .engine import model_label, window_label
+from .engine import complete_window, model_label, window_label
 from .table import RULES_BY_ID
 
 from .units import fmt, fmt_clock, fmt_time
@@ -78,7 +78,7 @@ def _ingredient(hours, var, how, label, kind, units):
     """One ingredient row. Totals and counts have no single time; their model label names
     every run they came from."""
     usable = [h for h in hours if h["values"].get(var) is not None]
-    if not usable:
+    if not usable or (how in ("sum", "count") and not complete_window(usable)):
         return {"label": label, "value": None, "time": None, "model": None}
     if how in ("sum", "count"):
         vals = [h["values"][var] for h in usable]
@@ -119,14 +119,16 @@ def _official(hazard, spc_day1, wpc, wssi_day1=None, heatrisk=None):
             "labels": list((wpc.get("data") or {}).get("labels") or [])}
 
 
-def build(hours, rule_results, spc_day1, wpc, units="us", wssi_day1=None, heatrisk=None):
+def build(hours, rule_results, spc_day1, wpc, units="us", wssi_day1=None, heatrisk=None, *, accumulations=None):
     """Cards in fixed order. hours may be [] (ingredients missing): cards still show
     the official layer, and every ingredient reads as not available."""
     by_id = {r["id"]: r for r in rule_results}
     cards = []
     for hz in HAZARDS:
-        ingredients = [_ingredient(hours, var, how, label, kind, units)
-                       for var, label, how, kind in hz.ingredients]
+        ingredients = []
+        for var, label, how, kind in hz.ingredients:
+            window = accumulations if how == "sum" and accumulations is not None else hours
+            ingredients.append(_ingredient(window, var, how, label, kind, units))
         sentences = [by_id[r]["text"] for r in hz.rules
                      if r in by_id and by_id[r]["status"] == "fires"]
         cards.append({"id": hz.id, "title": hz.title,

@@ -120,7 +120,9 @@ these fixed HTTPS hosts, with timeouts, size limits and no redirects:
 
 - **What's shared:** city and ZIP searches run locally. NWS and Open-Meteo receive the saved coordinates rounded to 4 decimal places, which are used to look up alerts and model data. Saved names stay local.
 - **Request budget:** the budget is saved to disk before every request. Failures back off from 20 seconds to 10 minutes, and any `Retry-After` a server sends is honoured.
-- **Alert delivery:** the worker checks for new warnings and watches before refreshing outlooks, and checks again when a poll is due between outlook requests. Several watched places can take longer because they share the NWS request limit.
+- **Alert delivery:** the worker updates the bar and panel and sends eligible notifications before refreshing outlooks. It checks again when a poll is due between outlook requests. Several watched places can take longer because they share the NWS request limit.
+- **Alert freshness:** malformed responses leave the last valid check in place. Expired and cancelled messages drop out of the alert list. The desktop independently marks alert data stale after ten minutes, even during a slow refresh.
+- **Winter totals:** snowfall uses the next 12 hourly accumulations. If an hourly value is missing, the affected snow total or freezing-rain count shows as unavailable.
 - **Daily caps:** each source has a daily cap. With three places the worst case is about 430 Open-Meteo requests a day, well under its free limit.
 - **Where data lives:** cached responses and the request budget stay in `~/.local/state/weather-sentry/`, readable only by you.
 - **Safe text:** text from the network is only ever shown as plain text, never as markup, and is passed to notifications as separate arguments, never through a shell.
@@ -129,7 +131,7 @@ these fixed HTTPS hosts, with timeouts, size limits and no redirects:
 
 - **Plugin status:** `qs ipc -i <instance> call shaggyrs6.weather-sentry.service status` prints the worker state, settings and data status for each place. The instance comes from `qs list --all`.
 - **"No alert data":** NWS alerts for at least one place are older than 10 minutes. Check your network, and use weather.gov or local media meanwhile.
-- **"Worker stopped":** the worker encountered repeated failures. It keeps retrying every 10 minutes. Restarting the shell starts an immediate retry cycle.
+- **"Worker stopped":** the shell restarts the worker after 15 minutes without a valid update, including during startup. After three consecutive failures it retries every 10 minutes. Restarting the shell starts an immediate retry cycle.
 
 ## Development
 

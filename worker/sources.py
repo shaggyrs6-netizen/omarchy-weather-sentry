@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from urllib.parse import urlencode
 
 from .geo import features_containing
+from .net import FeedError
 
 SPC_BASE = "https://www.spc.noaa.gov/products/outlook"
 SPC_DAY1_PRODUCTS = ("cat", "torn", "wind", "hail")
@@ -75,13 +76,30 @@ def open_meteo_meta_url(model):
 def parse_nws_alerts(doc):
     """Active alerts in NWS order, fields verbatim. Only status Actual is kept."""
     out = []
-    for f in (doc or {}).get("features") or []:
+    if not isinstance(doc, dict) or not isinstance(doc.get("features"), list):
+        raise FeedError(-1)
+    if doc.get("type", "FeatureCollection") != "FeatureCollection":
+        raise FeedError(-1)
+    for f in doc["features"]:
         p = f.get("properties") if isinstance(f, dict) else None
-        if not isinstance(p, dict) or p.get("status") != "Actual":
+        if not isinstance(p, dict) or p.get("status") not in ("Actual", "Test", "Exercise", "System", "Draft"):
+            raise FeedError(-1)
+        if p["status"] != "Actual":
             continue
         item = {k: p.get(k) for k in ALERT_FIELDS if isinstance(p.get(k), str)}
-        if not item.get("event"):
-            continue
+        if not all(item.get(key, "").strip() for key in ("event", "id", "messageType")):
+            raise FeedError(-1)
+        if item["messageType"] not in ("Alert", "Update", "Cancel"):
+            raise FeedError(-1)
+        if item["messageType"] != "Cancel" and not (item.get("ends") or item.get("expires")):
+            raise FeedError(-1)
+        for key in ("ends", "expires"):
+            if p.get(key) is not None:
+                try:
+                    if datetime.fromisoformat(p[key]).tzinfo is None:
+                        raise ValueError
+                except (TypeError, ValueError):
+                    raise FeedError(-1) from None
         item["isWarning"] = item["event"].endswith(" Warning")
         item["isWatch"] = item["event"].endswith(" Watch")
         out.append(item)

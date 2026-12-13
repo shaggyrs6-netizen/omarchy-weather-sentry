@@ -181,6 +181,7 @@ class GateWithRealWorkerLoop(Tmp):
 
     def run_worker_once(self, sender, fetch):
         emitted = []
+        self.snapshots = emitted
 
         def fake_emit(data):
             emitted.append(data)
@@ -208,6 +209,8 @@ class GateWithRealWorkerLoop(Tmp):
         def check_delivery_order(url, **kwargs):
             if "api.weather.gov" not in url and not outlook_checks:
                 self.assertEqual(len(first.calls), 1, "warning must be sent before any outlook fetch")
+                self.assertEqual(self.snapshots[0]["pill"]["text"], "Flash Flood Warning")
+                self.assertEqual(self.snapshots[0]["locations"][0]["alerts"]["status"], "ok")
                 outlook_checks.append(url)
             return feed(url, **kwargs)
 

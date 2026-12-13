@@ -87,12 +87,13 @@ class EachRule(unittest.TestCase):
         for rid, (fire, quiet) in CASES.items():
             rule = RULES_BY_ID[rid]
             with self.subTest(rule=rid):
-                r = evaluate_rule(rule, [hour(**fire)])
+                padding = [hour(f"2026-12-06T{i}:00:00-06:00", snowfall=0) for i in range(13, 24)] if rule.how == "sum" else []
+                r = evaluate_rule(rule, [hour(**fire), *padding])
                 self.assertEqual(r["status"], "fires")
                 text = render(rule, r)
                 self.assertTrue(text.endswith("HRRR 11Z run, 6 Dec)"), text)
                 self.assertNotIn("{", text)
-                self.assertEqual(evaluate_rule(rule, [hour(**quiet)])["status"], "quiet")
+                self.assertEqual(evaluate_rule(rule, [hour(**quiet), *padding])["status"], "quiet")
 
     def test_missing_inputs_are_missing_not_quiet(self):
         for rule in RULES:

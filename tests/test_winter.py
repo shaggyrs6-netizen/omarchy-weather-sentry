@@ -20,7 +20,7 @@ from worker.derived import add_derived  # noqa: E402
 from worker.kml import parse_wssi  # noqa: E402
 from worker.models import merge  # noqa: E402
 from worker.net import FeedError  # noqa: E402
-from worker.sentry import ingredient_window  # noqa: E402
+from worker.sentry import build_location, ingredient_window  # noqa: E402
 
 FX = ROOT / "tests" / "fixtures" / "2026-12-08-winter"
 CASCADES = (48.2901, -120.9027)       # inside today's MODERATE area
@@ -111,9 +111,32 @@ def hour(time, model="HRRR", run="2026-12-08T16:00Z", **values):
 
 
 class WinterRules(unittest.TestCase):
+    def test_twelve_hour_window_excludes_previous_hour_and_incomplete_totals(self):
+        now = datetime.fromisoformat("2026-12-08T10:00:00-08:00").timestamp()
+        hours = [hour(f"2026-12-08T{i:02}:00:00-08:00", snowfall=0.4, categorical_freezing_rain=1)
+                 for i in range(9, 23)]
+        for offset in (0, 1800):
+            window = ingredient_window(hours, now + offset)
+            self.assertEqual(len(window), 12)
+            self.assertEqual(evaluate_rule(RULES_BY_ID["winter.snow_total"], window)["status"], "quiet")
+        hours[1]["values"]["snowfall"] = 20  # hour ending at 10 am is already past
+        cache = {"open_meteo": {"fetchedAt": now, "data": {"hours": hours}}}
+        loc = {"name": "Example", "id": "home", "lat": 40, "lon": -100}
+        def winter_card():
+            return build_location(loc, cache, now)["ingredients"]["hazards"][4]
+        self.assertEqual(winter_card()["ingredients"][1]["value"], "1.9 in")
+        hours[2]["values"]["snowfall"] = 20
+        hours[3]["values"].update(snowfall=None, categorical_freezing_rain=None)
+        card = winter_card()
+        self.assertIsNone(card["ingredients"][1]["value"])
+        self.assertIsNone(card["ingredients"][3]["value"])
+        self.assertFalse(any("Snow adds up" in text for text in card["sentences"]))
+
     def test_snow_total_adds_up_and_names_every_run(self):
         hours = [hour("2026-12-08T10:00:00-08:00", snowfall=3.0),
                  hour("2026-12-08T11:00:00-08:00", model="GFS", run=None, snowfall=3.0)]
+        hours.extend(hour(f"2026-12-08T{i}:00:00-08:00", model="GFS", run=None, snowfall=0)
+                     for i in range(12, 22))
         rule = RULES_BY_ID["winter.snow_total"]
         text = render(rule, evaluate_rule(rule, hours))
         self.assertEqual(text, "Snow adds up in the model: 2.4 in over the next 12 hours. "
