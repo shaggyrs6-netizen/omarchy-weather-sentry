@@ -83,6 +83,18 @@ def evaluate(hours, units="us", *, accumulations=None):
             item.update(text=render(rule, r, units), model=h["model"] if h else None,
                         run=h["run"] if h else None, time=h["time"] if h else None)
         out.append(item)
+    # Keep the strongest shear if it occurs at a different hour. Never pair
+    # measurements across hours or present low fuel alone alongside strong shear.
+    by_id = {r["id"]: r for r in out}
+    shear = by_id["wind.deep_shear"]
+    combined = by_id["wind.low_cape_shear"]
+    if shear["status"] == "fires":
+        suppress = {"fuel.low"}
+        if combined.get("time") == shear["time"]:
+            suppress.add("wind.deep_shear")
+        for i, item in enumerate(out):
+            if item["id"] in suppress and item["status"] == "fires":
+                out[i] = {**{k: item[k] for k in ("id", "group", "short")}, "status": "quiet"}
     return out
 
 

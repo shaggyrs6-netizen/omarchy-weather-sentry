@@ -42,6 +42,26 @@ ALERT_FIELDS = ("id", "event", "headline", "description", "instruction", "severi
                 "certainty", "urgency", "sent", "effective", "onset", "expires", "ends",
                 "messageType", "senderName", "areaDesc", "status")
 MAX_ALERTS = 50
+# NWS CAP parameters only. Never infer a tag from severity, prose or model data.
+DAMAGE_FIELDS = {
+    "tornadoDamageThreat": ("CONSIDERABLE", "CATASTROPHIC"),
+    "thunderstormDamageThreat": ("CONSIDERABLE", "DESTRUCTIVE"),
+    "flashFloodDamageThreat": ("CONSIDERABLE", "CATASTROPHIC"),
+}
+
+
+def damage_threats(parameters):
+    tags = []
+    if isinstance(parameters, dict):
+        for field, allowed in DAMAGE_FIELDS.items():
+            values = parameters.get(field)
+            if isinstance(values, list):
+                for value in values:
+                    if isinstance(value, str) and value.upper() in allowed:
+                        tag = {"field": field, "value": value}
+                        if tag not in tags:
+                            tags.append(tag)
+    return tags
 
 
 def nws_alerts_url(lat, lon):
@@ -100,6 +120,9 @@ def parse_nws_alerts(doc):
                         raise ValueError
                 except (TypeError, ValueError):
                     raise FeedError(-1) from None
+        tags = damage_threats(p.get("parameters"))
+        if tags:
+            item["damageThreats"] = tags
         item["isWarning"] = item["event"].endswith(" Warning")
         item["isWatch"] = item["event"].endswith(" Watch")
         out.append(item)

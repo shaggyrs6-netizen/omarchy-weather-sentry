@@ -9,7 +9,39 @@ them, explained in plain English.
 > Weather Sentry explains official alerts. It never issues, softens or replaces them, and it
 > can fail: if your network, a data source or the plugin stops, you may not be warned.
 
-![Panel during the 6 December 2026 replay for Mount Juliet, Tennessee](screenshots/panel-mount-juliet.png)
+![Glance during the 6 December 2026 replay for Mount Juliet, Tennessee](screenshots/v0.6.0/glance-storm.png)
+
+[Geek view](screenshots/v0.6.0/panel-mount-juliet.png) · [Winter](screenshots/v0.6.0/glance-winter.png) · [Heat](screenshots/v0.6.0/glance-heat.png) · [Cold](screenshots/v0.6.0/glance-cold.png)
+
+## Choose a view
+
+Use **Glance** or **Geek** under the location selector. Omarchy remembers the choice
+in the widget settings. Both views put the same official alerts first. Changing views
+leaves the weather worker, places and notifications alone.
+
+- **Glance** opens on a fresh install. It shows day one, a 12-hour list of model highlights
+  and six illustrated buttons. Choose a weather topic for a plain-English explanation,
+  then **Show readings and sources** for the figures. **All days and update times** expands the outlooks.
+- **Geek** keeps the original timeline and all six detailed cards open. Upgrading from
+  v0.5.1 with `bin/install` starts here.
+
+Use Tab to move between controls, the arrow keys to choose a view, and Enter or Space
+to activate it. Page Up and Page Down scroll the panel.
+
+## Reading the storm ingredients
+
+Both views show the [NWS damage threat](https://vlab.noaa.gov/web/nws-common-alerting-protocol/cap-documentation)
+when a tornado, thunderstorm or flash flood alert carries a recognised damage tag.
+The original event, headline and instructions stay intact. No tag is inferred from model data.
+
+The following are display rules for the models, not official warning criteria.
+
+- Below 250 J/kg of CAPE, the panel pairs low instability with surface-to-500 hPa shear
+  of at least 40 knots in the **same hour**. It omits the standalone low-fuel line
+  when strong shear appears in the window.
+- A strong cap needs at least 100 J/kg each of CAPE and inhibition in the same hour.
+  At 250 J/kg of CAPE or more the existing cap-and-fuel explanation takes over.
+  The detailed readings remain available even when no sentence applies.
 
 ## What it shows
 
@@ -94,6 +126,7 @@ In Omarchy's widget settings, or with `omarchy bar set shaggyrs6.weather-sentry 
 
 | Key | Values | Default |
 | --- | --- | --- |
+| `viewMode` | `auto` (installation default), `glance` or `geek` | `auto` |
 | `units` | `us` (mph, inches, feet) or `metric` (km/h, mm, metres) | `us` |
 | `notifyWarnings` | `true` or `false` | `true` |
 | `notifyWatches` | `true` or `false` | `true` |

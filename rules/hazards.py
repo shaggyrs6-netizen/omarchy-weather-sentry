@@ -32,13 +32,13 @@ HAZARDS = (
         ("shear_10m_500hPa", "Shear, surface to 500 hPa (derived)", "max", "speed"),
         ("wind_speed_850hPa", "Low-level wind, 850 hPa", "max", "speed"),
     ), ("cap.holding", "cap.strong", "cap.weak_with_fuel", "fuel.low",
-        "wind.deep_shear", "wind.low_level_jet")),
+        "wind.low_cape_shear", "wind.deep_shear", "wind.low_level_jet")),
     Hazard("hail", "Large hail", ("spc", "hail"), (
         ("cape", "Instability (CAPE)", "max", "jkg"),
         ("freezing_level_height", "Freezing level (lowest)", "min", "height"),
         ("lapse_rate_700_500", "Lapse rate, 700-500 hPa (derived)", "max", "lapse"),
         ("shear_10m_500hPa", "Shear, surface to 500 hPa (derived)", "max", "speed"),
-    ), ("cap.holding", "cap.strong", "cap.weak_with_fuel", "fuel.low", "wind.deep_shear")),
+    ), ("cap.holding", "cap.strong", "cap.weak_with_fuel", "fuel.low", "wind.low_cape_shear", "wind.deep_shear")),
     Hazard("wind", "Damaging wind", ("spc", "wind"), (
         ("wind_gusts_10m", "Surface gusts", "max", "speed"),
         ("wind_speed_850hPa", "Low-level wind, 850 hPa", "max", "speed"),

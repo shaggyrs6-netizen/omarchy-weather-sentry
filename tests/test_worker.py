@@ -147,6 +147,28 @@ class Parsers(unittest.TestCase):
         self.assertEqual(alerts[1]["description"], raw[1]["properties"]["description"])
         self.assertEqual(sum(a["isWarning"] for a in alerts), 3)
 
+    def test_damage_tags_preserve_nws_words(self):
+        doc = copy.deepcopy(load("nws_alerts.json"))
+        p = doc["features"][0]["properties"]
+        for field, level in (("tornadoDamageThreat", "CATASTROPHIC"),
+                             ("thunderstormDamageThreat", "DESTRUCTIVE"),
+                             ("flashFloodDamageThreat", "Considerable")):
+            p["parameters"] = {field: [level, level], "unrelated": ["DESTRUCTIVE"]}
+            a = sources.parse_nws_alerts(doc)[0]
+            self.assertEqual(a["damageThreats"], [{"field": field, "value": level}])
+            self.assertEqual(a["event"], p["event"])
+            self.assertEqual(a["headline"], p["headline"])
+
+    def test_bad_optional_tags_never_hide_alert_or_invent_level(self):
+        doc = copy.deepcopy(load("nws_alerts.json"))
+        p = doc["features"][0]["properties"]
+        for value in (None, [], {"tornadoDamageThreat": "CATASTROPHIC"},
+                      {"tornadoDamageThreat": [None, {}, "DESTRUCTIVE", "<b>CAT</b>"]}):
+            p["parameters"] = value
+            alert = sources.parse_nws_alerts(doc)[0]
+            self.assertNotIn("damageThreats", alert)
+            self.assertEqual(alert["id"], p["id"])
+
     def test_non_actual_alerts_dropped(self):
         doc = copy.deepcopy(load("nws_alerts.json"))
         for f in doc["features"]:

@@ -17,6 +17,24 @@ mkdir -p "$WS_TEST_SCREENSHOTS"
 WS_TEST_DEMO="$(python3 -B "$ROOT/worker/sentry.py" demo)"
 WS_TEST_WINTER="$(python3 -B "$ROOT/worker/sentry.py" demo --winter)"
 export WS_TEST_DEMO WS_TEST_WINTER
+(cd "$ROOT" && python3 -B - "$PREVIEW" <<'PYTHON'
+import json
+import sys
+from pathlib import Path
+from datetime import datetime
+from worker.models import merge
+from worker.sentry import DEMO_LOCATIONS, build_snapshot
+
+for kind, stamp in (("heat", "2025-07-28T10:00:00-05:00"), ("cold", "2025-01-22T00:30:00-06:00")):
+    now = datetime.fromisoformat(stamp).timestamp()
+    path = Path("tests/fixtures") / (stamp[:10] + "-" + kind) / "open_meteo_hrrr.json"
+    model = merge(json.loads(path.read_text()))
+    snapshot = build_snapshot(DEMO_LOCATIONS[:1], {"home": {"open_meteo": {"fetchedAt": now-900, "data": model}}}, now)
+    snapshot["demo"] = {"label": kind.title() + " replay · " + stamp[:10]}
+    (Path(sys.argv[1]) / kind).write_text(json.dumps(snapshot))
+PYTHON
+)
+export WS_TEST_HEAT="$(cat "$PREVIEW/heat")" WS_TEST_COLD="$(cat "$PREVIEW/cold")"
 timeout 60 qs --path "$PREVIEW/shell.qml" > "$PREVIEW/result.log" 2>&1 || true
 if grep -q 'REGRESSION PASS:' "$PREVIEW/result.log" && ! grep -qE 'REGRESSION FAIL|FAIL!|ERROR|TypeError|ReferenceError' "$PREVIEW/result.log"; then
   grep -E 'PASS|Totals' "$PREVIEW/result.log" | sed 's/\x1b\[[0-9;]*m//g'

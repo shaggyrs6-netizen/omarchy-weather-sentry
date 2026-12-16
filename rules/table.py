@@ -43,9 +43,10 @@ RULES = (
          "{cin} of inhibition at {time}.",
          (("cape", "cape", "jkg"), ("cin", "convective_inhibition", "jkg")),
          when=lambda v: v["convective_inhibition"] >= 100, short="Cap holding fuel"),
-    Rule("cap.strong", "cap", ("convective_inhibition",), "convective_inhibition", 100,
+    Rule("cap.strong", "cap", ("cape", "convective_inhibition"), "convective_inhibition", 100,
          "A strong cap: {cin} of inhibition at {time}.",
-         (("cin", "convective_inhibition", "jkg"),), short="Strong cap"),
+         (("cin", "convective_inhibition", "jkg"),),
+         when=lambda v: 100 <= v["cape"] < 250, short="Strong cap"),
     Rule("cap.weak_with_fuel", "cap", ("cape", "convective_inhibition"), "cape", 250,
          "Little cap left: {cape} of instability with only {cin} of inhibition at {time}.",
          (("cape", "cape", "jkg"), ("cin", "convective_inhibition", "jkg")),
@@ -68,6 +69,12 @@ RULES = (
     Rule("wind.gusts", "wind", ("wind_gusts_10m",), "wind_gusts_10m", 40 * 0.44704,  # 40 mph
          "Model gusts reach {gust} at the surface at {time}.",
          (("gust", "wind_gusts_10m", "speed"),), short="Gusts"),
+    Rule("wind.low_cape_shear", "wind", ("cape", "shear_10m_500hPa"),
+         "shear_10m_500hPa", 40 * KT,
+         "Low instability ({cape}) and strong wind shear ({shear} from the surface to 500 hPa) "
+         "occur together at {time}.",
+         (("cape", "cape", "jkg"), ("shear", "shear_10m_500hPa", "speed")),
+         when=lambda v: v["cape"] < 250, derived=True, short="Low CAPE + shear"),
     Rule("wind.deep_shear", "wind", ("shear_10m_500hPa",), "shear_10m_500hPa", 40 * KT,
          "Strong wind shear: about {shear} of change between the surface and 500 hPa "
          "(about 18,000 ft) at {time}.",

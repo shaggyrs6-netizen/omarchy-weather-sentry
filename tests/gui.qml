@@ -10,7 +10,14 @@ ShellRoot {
     Sentry.Service { id: svc; workerEnabled: false }
     QtObject {
         id: mockBar
-        property var shell: QtObject { function serviceFor(name) { return svc } }
+        property var shell: QtObject {
+            function serviceFor(name) { return svc }
+            function updateEntryInline(name, settings) {
+                if (name !== widget.moduleName) return false
+                widget.settings = settings
+                return true
+            }
+        }
         property bool indicatorItemsRevealed: true
         property bool foregroundAnimationEnabled: true
         property string position: "top"
@@ -45,6 +52,8 @@ ShellRoot {
             Sentry.SentryPanel {
                 id: panel
                 x: 20; y: 20; width: 420
+                viewMode: widget.viewMode
+                onViewRequested: mode => widget.chooseView(mode)
                 snapshot: svc.snapshot
                 now: svc.now
                 stalled: svc.stalled
@@ -87,6 +96,8 @@ ShellRoot {
         function sceneY(item) { return item.mapToItem(null, 0, 0).y }
 
         function step1_alert_pill_and_panel() {
+            compare(widget.viewMode, "glance")
+            widget.settings = {demoMode: false, viewMode: "geek"}
             load(demo)
             var label = findChild(widget, "pillLabel")
             compare(label.text, "Flash Flood Warning · Mount Juliet")
@@ -294,7 +305,7 @@ ShellRoot {
                 for (var i = 0; i < kids.length; i++) collect(kids[i])
             }
             collect(panel)
-            compare(marks.length, 4)
+            compare(marks.length, 3)
             for (var a = 0; a < marks.length; a++)
                 for (var b = a + 1; b < marks.length; b++)
                     if (marks[a].y === marks[b].y)
@@ -368,11 +379,112 @@ ShellRoot {
             }
         }
 
+        function step11_views() {
+            load(demo)
+            widget.settings = {viewMode: "geek", units: "metric", notifyWatches: false}
+            var command = JSON.stringify(svc.command)
+            var picker = findChild(panel, "viewPicker")
+            var alerts = texts(panel, "alertEvent")
+            picker.forceActiveFocus()
+            keyClick(Qt.Key_Left)
+            keyClick(Qt.Key_Return)
+            compare(panel.viewMode, "glance")
+            compare(widget.settings.notifyWatches, false)
+            compare(widget.settings.units, "metric")
+            compare(JSON.stringify(svc.command), command)
+            compare(texts(panel, "alertEvent"), alerts)
+            verify(!findChild(panel, "outlookDay2").visible)
+            findChild(panel, "moreOutlooks").clicked()
+            verify(findChild(panel, "outlookDay2").visible)
+            findChild(panel, "moreOutlooks").clicked()
+            compare(texts(panel, "glancePeak").length, demo.locations[0].ingredients.timeline.marks.length)
+            compare(findChild(panel, "outlookWpc").text, "Slight (SLGT)")
+            verify(findChild(panel, "glanceSource").text.includes("HRRR"))
+            capture(panelBg, "glance-storm")
+            var full = findChild(panel, "alertToggle")
+            full.forceActiveFocus()
+            keyClick(Qt.Key_Space)
+            verify(findChild(panel, "alertDescription").visible)
+            keyClick(Qt.Key_Space)
+            for (var hazard of demo.locations[0].ingredients.hazards) {
+                var tile = findChild(panel, "tile_" + hazard.id)
+                verify(tile.visible)
+                mouseClick(tile)
+                verify(findChild(panel, "glanceExplanation").text.length > 30)
+                findChild(panel, "showReadings").clicked()
+                compare(findChild(panel, "glanceCard").hazard.id, hazard.id)
+            }
+            panel.selectedId = "nashville"
+            compare(texts(panel, "glancePeak"), [])
+            verify(findChild(panel, "glanceStatus").visible)
+            verify(!findChild(panel, "showReadings").visible)
+            capture(panelBg, "glance-missing")
+            panel.selectedId = ""
+            var winter = JSON.parse(Quickshell.env("WS_TEST_WINTER"))
+            load(winter)
+            findChild(panel, "tile_winter").clicked()
+            compare(findChild(panel, "outlookWssi1").text, "MODERATE")
+            capture(panelBg, "glance-winter")
+            for (var label of ["Very hot", "Very cold"]) {
+                var kind = label === "Very hot" ? "heat" : "cold"
+                load(JSON.parse(Quickshell.env("WS_TEST_" + kind.toUpperCase())))
+                verify(texts(panel, "glancePeak").includes(label))
+                findChild(panel, "tile_heatcold").clicked()
+                findChild(panel, "showReadings").clicked()
+                verify(texts(panel, "sentence").length > 0)
+                capture(panelBg, "glance-" + kind)
+                picker.changed("geek")
+                verify(findChild(panel, "hazard_heatcold").visible)
+                picker.changed("glance")
+            }
+            var old = clone(demo)
+            old.locations[0].ingredients.status = "stale"
+            old.locations[0].alerts.status = "stale"
+            load(old)
+            compare(texts(panel, "glancePeak"), [])
+            verify(findChild(panel, "glanceStatus").text.includes("out of date"))
+            verify(findChild(panel, "alertsStatus").text.includes("out of date"))
+            findChild(panel, "tile_tornado").clicked()
+            findChild(panel, "showReadings").clicked()
+            compare(texts(panel, "sentence"), [])
+            picker.changed("geek")
+            compare(texts(panel, "sentence"), [])
+            load(demo)
+            compare(texts(panel, "alertEvent"), alerts)
+            verify(findChild(panel, "hazard_tornado").visible)
+            // The inactive Glance loader must leave no space in Geek.
+            var outlook = findChild(panel, "outlookSection")
+            var chart = findChild(panel, "timeline").parent
+            tryVerify(function() {
+                return chart.y - outlook.y - outlook.height === panel.spacing
+            })
+        }
+
+        function step12_threats() {
+            var sample = clone(demo)
+            sample.demo.label = "Synthetic damage tag test · no live alert"
+            sample.locations[0].alerts.data.alerts[0].damageThreats =
+                [{field: "flashFloodDamageThreat", value: "CATASTROPHIC"}]
+            load(sample)
+            var picker = findChild(panel, "viewPicker")
+            for (var mode of ["geek", "glance"]) {
+                picker.changed(mode)
+                compare(texts(panel, "damageTag"), ["NWS flash flood damage threat: CATASTROPHIC"])
+                compare(texts(panel, "alertEvent"), ["Flash Flood Warning", "Flood Watch"])
+                compare(texts(panel, "alertHeadline")[0], demo.locations[0].alerts.data.alerts[0].headline)
+                verify(sceneY(findChild(panel, "damageTag")) < sceneY(findChild(panel, "outlookSection")))
+            }
+            load(demo)
+            compare(texts(panel, "damageTag"), [])
+            verify(texts(panel, "glancePeak").includes("Low instability with strong wind shear"))
+            picker.changed("geek")
+        }
+
         function test_all() {
             var steps = [step1_alert_pill_and_panel, step2_other_location_shows_missing_layers,
                          step3_pill_states, step4_stalled_worker_never_reads_as_current,
                          step5_markup_is_never_rendered, step7_settings_reach_the_worker,
-                         step9_winter_outlook_and_card, step6_configure_and_bad_input,
+                         step9_winter_outlook_and_card, step11_views, step12_threats, step6_configure_and_bad_input,
                          step8_search_and_save_location, step10_worker_recovers_after_repeated_failures]
             var done = 0
             try {

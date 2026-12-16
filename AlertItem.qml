@@ -1,4 +1,5 @@
 import QtQuick
+import qs.Ui
 import qs.Commons
 import qs.Commons as Commons
 import "UiSafe.js" as Safe
@@ -28,6 +29,17 @@ Column {
             font.pixelSize: Style.font.subtitle
         }
     }
+    Repeater {
+        model: root.alert.damageThreats || []
+        delegate: PlainText {
+            required property var modelData
+            objectName: "damageTag"
+            width: root.width
+            font.bold: true
+            color: root.tone
+            text: root.strings ? root.strings.t("damage." + modelData.field).arg(modelData.value) : ""
+        }
+    }
     PlainText {
         objectName: "alertHeadline"
         width: parent.width
@@ -41,16 +53,16 @@ Column {
         opacity: 0.7
         font.pixelSize: Style.font.caption
     }
-    PlainText {
+    Button {
         id: toggle
         objectName: "alertToggle"
         visible: !!(root.alert.description || root.alert.instruction)
         text: root.strings ? root.strings.t(root.expanded ? "panel.hideText" : "panel.showText") : ""
-        color: Commons.Color.accent
-        font.pixelSize: Style.font.bodySmall
-        font.underline: hover.hovered
-        HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: root.expanded = !root.expanded }
+        foreground: Commons.Color.popups.text
+        focusable: true
+        bordered: true
+        Accessible.name: text
+        onClicked: root.expanded = !root.expanded
     }
     PlainText {
         objectName: "alertDescription"

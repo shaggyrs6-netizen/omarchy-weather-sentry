@@ -242,7 +242,7 @@ class HazardCards(unittest.TestCase):
     def test_timeline_marks_inside_window(self):
         tl = self.home["ingredients"]["timeline"]
         self.assertEqual([m["label"] for m in tl["marks"]],
-                         ["Cap gone", "Moist air", "Strong cap", "Low-level jet", "Shear"])
+                         ["Cap gone", "Moist air", "Low-level jet", "Strong cap", "Low CAPE + shear"])
         self.assertTrue(all(tl["start"] <= m["time"] <= tl["end"] for m in tl["marks"]))
         self.assertEqual(tl["outlookValid"], "2026-12-06T16:30:00+00:00")
         # SPC times are UTC; the legend shows them in the location's own time (CST).

@@ -77,7 +77,7 @@ Rectangle {
             }
         }
         Repeater {
-            model: root.hazard.sentences || []
+            model: root.ingredientStatus === "ok" ? root.hazard.sentences || [] : []
             delegate: PlainText {
                 required property var modelData
                 objectName: "sentence"
@@ -87,7 +87,7 @@ Rectangle {
         }
         PlainText {
             width: parent.width
-            visible: root.models.length > 0
+            visible: root.ingredientStatus === "ok" && root.models.length > 0
             text: root.t("panel.model").arg(root.models.join("; "))
             opacity: 0.6
             font.pixelSize: Style.font.caption

@@ -13,6 +13,12 @@ Column {
     property bool stalled: false
     property string helperPath: ""
     property string stateDirectory: ""
+    property string viewMode: "geek"
+    property bool saveFailed: false
+    signal viewRequested(string mode)
+    readonly property bool glance: viewMode === "glance"
+    property bool moreOutlooks: false
+    readonly property bool allDays: !glance || moreOutlooks
     property string selectedId: ""
     property bool editingLocations: false
     property int locationSlot: 1
@@ -90,11 +96,27 @@ Column {
     ButtonGroup {
         objectName: "locationPicker"
         visible: root.locations.length > 1
-        focusable: false   // as in Omarchy's own bar panels: no stray focus highlight
+        focusable: true
         width: root.width
         options: root.locations.map(function(l) { return {value: l.id, label: l.name} })
         value: root.current ? root.current.id : ""
         onChanged: function(v) { root.selectedId = v }
+    }
+
+    ButtonGroup {
+        objectName: "viewPicker"
+        visible: root.current !== null
+        width: root.width
+        foreground: Commons.Color.popups.text
+        options: [{value: "glance", label: tr.t("view.glance")}, {value: "geek", label: tr.t("view.geek")}]
+        value: root.viewMode
+        onChanged: mode => root.viewRequested(mode)
+    }
+    PlainText {
+        visible: root.saveFailed
+        width: root.width
+        text: tr.t("view.failed")
+        color: Commons.Color.warning
     }
 
     // --- 1. official alerts -----------------------------------------------------
@@ -196,19 +218,20 @@ Column {
         visible: root.current !== null
         width: root.width
         spacing: Style.space(3)
-        SectionTitle { text: tr.t("panel.outlooks") }
+        SectionTitle { text: tr.t(root.allDays ? "panel.outlooks" : "view.today") }
         Repeater {
             model: root.current ? root.current.spc.days : []
             delegate: Item {
                 required property var modelData
                 width: root.width
+                visible: root.allDays || modelData.day === 1
                 height: Math.max(dayName.implicitHeight, dayValue.implicitHeight)
-                PlainText { id: dayName; text: tr.t("panel.spcDay").arg(modelData.day); opacity: 0.8 }
+                PlainText { id: dayName; text: root.allDays ? tr.t("panel.spcDay").arg(modelData.day) : tr.t("view.storms"); opacity: 0.8 }
                 PlainText {
                     id: dayValue
                     objectName: "outlookDay" + modelData.day
                     anchors.right: parent.right
-                    width: parent.width * 0.65
+                    width: parent.width * (root.allDays ? 0.65 : 0.5)
                     horizontalAlignment: Text.AlignRight
                     readonly property var labels: modelData.status === "ok"
                         ? ((modelData.data.cat || {}).labels || []).concat(
@@ -225,16 +248,20 @@ Column {
             width: root.width
             height: Math.max(wpcName.implicitHeight, wpcValue.implicitHeight)
             readonly property var src: root.current ? root.current.wpc : null
-            PlainText { id: wpcName; text: tr.t("panel.wpc"); opacity: 0.8; width: parent.width * 0.5 }
+            PlainText { id: wpcName; text: tr.t(root.allDays ? "panel.wpc" : "view.rain"); opacity: 0.8; width: parent.width * 0.5 }
             PlainText {
                 id: wpcValue
                 objectName: "outlookWpc"
                 anchors.right: parent.right
                 width: parent.width * 0.5
                 horizontalAlignment: Text.AlignRight
+                readonly property var labels: parent.src && parent.src.status === "ok" ? parent.src.data.labels : []
+                readonly property var terms: ({"SLGT": "slight", "MRGL": "marginal", "MDT": "moderate", "HIGH": "high"})
                 text: !parent.src || parent.src.status === "missing" ? tr.t("panel.notAvailable")
                     : parent.src.status === "stale" ? tr.t("panel.outOfDate")
-                    : parent.src.data.labels.length ? parent.src.data.labels.join(" · ") : tr.t("panel.noRiskArea")
+                    : !labels.length ? tr.t("panel.noRiskArea")
+                    : root.glance && labels.length === 1 && terms[labels[0]]
+                        ? tr.t("rain." + terms[labels[0]]).arg(labels[0]) : labels.join(" · ")
                 opacity: parent.src && parent.src.status === "ok" ? 1 : 0.6
             }
         }
@@ -244,8 +271,9 @@ Column {
             delegate: Item {
                 required property var modelData
                 width: root.width
+                visible: root.allDays || modelData.day === 1
                 height: Math.max(wssiName.implicitHeight, wssiValue.implicitHeight)
-                PlainText { id: wssiName; text: tr.t("panel.wssiDay").arg(modelData.day); opacity: 0.8; width: parent.width * 0.5 }
+                PlainText { id: wssiName; text: root.allDays ? tr.t("panel.wssiDay").arg(modelData.day) : tr.t("view.winter"); opacity: 0.8; width: parent.width * 0.5 }
                 PlainText {
                     id: wssiValue
                     objectName: "outlookWssi" + modelData.day
@@ -291,25 +319,47 @@ Column {
         }
         Caption {
             objectName: "outlookAge"
+            visible: root.allDays
             text: root.current ? tr.t("panel.ageFor").arg("SPC").arg(root.ageText(root.current.spc.days[0].fetchedAt)) : ""
         }
         Caption {
             objectName: "heatRiskAge"
-            visible: !!(root.current && root.current.heatrisk)
+            visible: root.allDays && !!(root.current && root.current.heatrisk)
             text: root.current && root.current.heatrisk
                 ? tr.t("panel.ageFor").arg(tr.t("panel.heatRiskShort")).arg(root.ageText(root.current.heatrisk.fetchedAt)) : ""
         }
         Caption {
             objectName: "wssiAge"
-            visible: !!(root.current && root.current.wssi)
+            visible: root.allDays && !!(root.current && root.current.wssi)
             text: root.current && root.current.wssi
                 ? tr.t("panel.ageFor").arg(tr.t("panel.wssiShort")).arg(root.ageText(root.current.wssi.days[0].fetchedAt)) : ""
         }
     }
 
+    Button {
+        visible: root.glance && !!root.current
+        objectName: "moreOutlooks"
+        focusable: true
+        bordered: true
+        foreground: Commons.Color.popups.text
+        text: tr.t(root.moreOutlooks ? "view.less" : "view.more")
+        onClicked: root.moreOutlooks = !root.moreOutlooks
+    }
+    Loader {
+        width: root.width
+        active: root.glance && !!root.current
+        visible: active
+        sourceComponent: GlancePanel {
+            dataSource: root.current ? root.current.ingredients : null
+            place: root.current ? root.current.id : ""
+            strings: tr
+            ageText: dataSource ? root.ageText(dataSource.fetchedAt) : ""
+        }
+    }
+
     // --- 3. timeline ------------------------------------------------------------
     Column {
-        visible: !!(root.current && root.current.ingredients.timeline)
+        visible: !root.glance && !!(root.current && root.current.ingredients.timeline)
         width: root.width
         spacing: Style.space(4)
         SectionTitle { text: tr.t("panel.timeline") }
@@ -323,12 +373,12 @@ Column {
 
     // --- 4. hazard cards -----------------------------------------------------------
     Column {
-        visible: root.current !== null
+        visible: !root.glance && root.current !== null
         width: root.width
         spacing: Style.space(6)
         SectionTitle { text: tr.t("panel.ingredients") }
         Repeater {
-            model: root.current ? root.current.ingredients.hazards : []
+            model: !root.glance && root.current ? root.current.ingredients.hazards : []
             delegate: HazardCard {
                 required property var modelData
                 objectName: "hazard_" + modelData.id

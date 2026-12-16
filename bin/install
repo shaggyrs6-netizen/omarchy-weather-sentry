@@ -16,6 +16,12 @@ STAGE="$(mktemp -d "$(dirname "$PLUGINS")/.$ID.install-XXXXXX")"   # outside the
 trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/tests/fixtures"
 cp -r manifest.json ./*.qml UiSafe.js i18n worker rules README.md LICENSE NOTICES.md "$STAGE/"
+# Preserve the original panel on upgrades without editing the user's shell settings.
+view=glance
+if [[ -d "$TARGET" ]] && ! grep -qx glance "$TARGET/view-default" 2>/dev/null; then
+  view=geek
+fi
+printf '%s\n' "$view" > "$STAGE/view-default"
 cp -r tests/fixtures/2026-12-06 "$STAGE/tests/fixtures/"   # demo mode replays it
 find "$STAGE" -name __pycache__ -prune -exec rm -rf {} +
 find "$STAGE" -type d -exec chmod 700 {} +

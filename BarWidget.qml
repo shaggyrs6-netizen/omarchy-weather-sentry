@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -55,6 +56,21 @@ BarWidget {
         value: root.settings
         when: root.svc !== null && root.settings !== null
         restoreMode: Binding.RestoreNone
+    }
+
+    FileView {
+        id: installedView
+        path: Qt.resolvedUrl("view-default")
+        blockLoading: true
+    }
+    readonly property string viewMode: settings && ["geek", "glance"].includes(settings.viewMode)
+        ? settings.viewMode : installedView.text().trim() === "geek" ? "geek" : "glance"
+    property bool saveFailed: false
+    function chooseView(mode) {
+        if (mode === viewMode || !["geek", "glance"].includes(mode)) return
+        // updateEntryInline replaces the entry. Keep units, notifications and other options.
+        saveFailed = !(bar && bar.shell && typeof bar.shell.updateEntryInline === "function"
+            && bar.shell.updateEntryInline(moduleName, Object.assign({}, settings, {viewMode: mode})))
     }
 
     property bool opened: false
@@ -116,6 +132,21 @@ BarWidget {
         contentHeight: popup.fittedContentHeight(panel.implicitHeight, Style.space(720))
 
         Flickable {
+            id: scroll
+            Connections {
+                target: scroll.Window.window
+                function onActiveFocusItemChanged() {
+                    var win = scroll.Window.window
+                    var item = win ? win.activeFocusItem : null
+                    var ancestor = item
+                    while (ancestor && ancestor !== panel) ancestor = ancestor.parent
+                    if (!ancestor) return
+                    var top = item.mapToItem(panel, 0, 0).y
+                    if (top < scroll.contentY) scroll.contentY = top
+                    else if (top + item.height > scroll.contentY + scroll.height)
+                        scroll.contentY = top + item.height - scroll.height
+                }
+            }
             anchors.fill: parent
             contentWidth: width
             contentHeight: panel.implicitHeight
@@ -125,11 +156,20 @@ BarWidget {
                 id: panel
                 objectName: "panel"
                 width: parent.width
+                viewMode: root.viewMode
+                saveFailed: root.saveFailed
+                onViewRequested: mode => root.chooseView(mode)
                 snapshot: root.snapshot
                 now: root.svc ? root.svc.now : Date.now() / 1000
                 stalled: root.svc ? root.svc.stalled : false
                 helperPath: root.svc ? root.svc.helper : "worker/sentry.py"
                 stateDirectory: root.svc ? root.svc.stateDirectory : ""
+                Keys.onPressed: function(event) {
+                    if (![Qt.Key_PageUp, Qt.Key_PageDown].includes(event.key)) return
+                    var delta = (event.key === Qt.Key_PageDown ? 1 : -1) * scroll.height * 0.85
+                    scroll.contentY = Math.max(0, Math.min(scroll.contentHeight - scroll.height, scroll.contentY + delta))
+                    event.accepted = true
+                }
                 Keys.onEscapePressed: root.close()
             }
         }

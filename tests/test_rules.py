@@ -20,13 +20,13 @@ RUN = "(HRRR, run time not stated)"
 
 # What the rules say for Mount Juliet, 06:00 to 18:00 local, from the HRRR fixture.
 EXPECTED_DEC6 = [
-    f"A strong cap: 261 J/kg of inhibition at 8 AM. {RUN}",
+    f"A strong cap: 206 J/kg of inhibition at 9 AM. {RUN}",
     f"Little cap left: 420 J/kg of instability with only 1 J/kg of inhibition at 1 PM. {RUN}",
     f"Very moist air: 1.94 in of precipitable water at 8 AM. {RUN}",
     f"Heavy rain in the model: 1.13 in in the hour ending 8 AM. {RUN}",
     f"Strong low-level jet: 55 mph winds at 850 hPa (about 5,000 ft) at 6 AM. {RUN}",
-    "Strong wind shear: about 91 mph of change between the surface and 500 hPa "
-    "(about 18,000 ft) at 2 PM. (derived from HRRR, run time not stated)",
+    "Low instability (0 J/kg) and strong wind shear (91 mph from the surface to 500 hPa) "
+    "occur together at 2 PM. (derived from HRRR, run time not stated)",
 ]
 
 
@@ -38,7 +38,7 @@ def hour(time="2026-12-06T12:00:00-06:00", model="HRRR", run="2026-12-06T11:00Z"
 CASES = {
     "cap.holding": ({"cape": 800, "convective_inhibition": 150},
                     {"cape": 800, "convective_inhibition": 20}),
-    "cap.strong": ({"convective_inhibition": 120}, {"convective_inhibition": 50}),
+    "cap.strong": ({"cape": 150, "convective_inhibition": 120}, {"cape": 0, "convective_inhibition": 120}),
     "cap.weak_with_fuel": ({"cape": 1200, "convective_inhibition": 5},
                            {"cape": 1200, "convective_inhibition": 80}),
     "fuel.low": ({"cape": 40}, {"cape": 600}),
@@ -47,6 +47,8 @@ CASES = {
     "moisture.rain_rate": ({"precipitation": 30}, {"precipitation": 5}),
     "wind.low_level_jet": ({"wind_speed_850hPa": 25}, {"wind_speed_850hPa": 15}),
     "wind.gusts": ({"wind_gusts_10m": 25}, {"wind_gusts_10m": 12}),
+    "wind.low_cape_shear": ({"cape": 200, "shear_10m_500hPa": 30},
+                            {"cape": 250, "shear_10m_500hPa": 30}),
     "wind.deep_shear": ({"shear_10m_500hPa": 30}, {"shear_10m_500hPa": 10}),
     "winter.snow_rate": ({"snowfall": 3.0}, {"snowfall": 1.0}),
     "winter.snow_total": ({"snowfall": 6.0}, {"snowfall": 1.0}),
@@ -102,6 +104,29 @@ class EachRule(unittest.TestCase):
                 self.assertEqual(r["status"], "missing")
                 self.assertIsNone(render(rule, r))
 
+    def test_combined_shear_replaces_both_single_lines(self):
+        for cape in (0, 99, 200, 249):
+            results = evaluate([hour(cape=cape, shear_10m_500hPa=30)], "metric")
+            lines = [r["text"] for r in results if r["status"] == "fires"]
+            self.assertEqual(len(lines), 1)
+            self.assertIn(f"Low instability ({cape} J/kg)", lines[0])
+            self.assertIn("108 km/h", lines[0])
+
+    def test_separate_hours_and_missing_inputs(self):
+        hours = [hour(cape=15, shear_10m_500hPa=10),
+                 hour("2026-12-06T13:00:00-06:00", shear_10m_500hPa=30)]
+        self.assertEqual([r["id"] for r in evaluate(hours) if r["status"] == "fires"],
+                         ["wind.deep_shear"])
+        self.assertEqual([r["id"] for r in evaluate(hours[:1]) if r["status"] == "fires"],
+                         ["fuel.low"])
+
+    def test_cap_needs_instability_in_same_hour(self):
+        for cape, expected in ((None, []), (99, []), (100, ["cap.strong"]),
+                               (249, ["cap.strong"]), (250, ["cap.holding"])):
+            results = evaluate([hour(cape=cape, convective_inhibition=100)])
+            self.assertEqual([r["id"] for r in results if r["id"].startswith("cap.")
+                              and r["status"] == "fires"], expected)
+
     def test_peak_hour_is_reported(self):
         hours = [hour("2026-12-06T09:00:00-06:00", precipitation=26),
                  hour("2026-12-06T15:00:00-06:00", precipitation=40)]
@@ -110,7 +135,7 @@ class EachRule(unittest.TestCase):
 
     def test_gfs_hour_says_run_time_not_stated(self):
         r = evaluate_rule(RULES_BY_ID["cap.strong"],
-                          [hour(model="GFS", run=None, convective_inhibition=300)])
+                          [hour(model="GFS", run=None, cape=140, convective_inhibition=300)])
         self.assertTrue(render(RULES_BY_ID["cap.strong"], r).endswith("(GFS, run time not stated)"))
 
     def test_derived_rule_is_labelled_derived(self):
