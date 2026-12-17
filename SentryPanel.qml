@@ -16,7 +16,19 @@ Column {
     property string viewMode: "geek"
     property bool saveFailed: false
     signal viewRequested(string mode)
-    readonly property bool glance: viewMode === "glance"
+    property var viewSettings: ({})
+    signal preferenceRequested(var changes)
+    readonly property bool automatic: viewSettings.autoGeek === true
+    readonly property bool warningOverride: viewSettings.autoGeekWarning === true
+    readonly property var levels: ["marginal", "slight", "enhanced", "moderate", "high"]
+    readonly property int minimumRank: levels.includes(viewSettings.autoGeekThreshold)
+        ? levels.indexOf(viewSettings.autoGeekThreshold) + 1 : 2
+    readonly property int outlookRank: automatic && current && !stalled
+        ? Safe.dayOneRank(current.spc.days[0], now, !!snapshot.demo) : -1
+    readonly property bool warningHere: !!(automatic && warningOverride && current && !stalled
+        && current.alerts.status === "ok" && current.alerts.data.alerts.some(
+            a => a.level === "warning" && a.messageType !== "Cancel"))
+    readonly property bool glance: automatic ? !warningHere && outlookRank < minimumRank : viewMode === "glance"
     property bool moreOutlooks: false
     readonly property bool allDays: !glance || moreOutlooks
     property string selectedId: ""
@@ -103,14 +115,25 @@ Column {
         onChanged: function(v) { root.selectedId = v }
     }
 
-    ButtonGroup {
-        objectName: "viewPicker"
-        visible: root.current !== null
-        width: root.width
-        foreground: Commons.Color.popups.text
-        options: [{value: "glance", label: tr.t("view.glance")}, {value: "geek", label: tr.t("view.geek")}]
-        value: root.viewMode
-        onChanged: mode => root.viewRequested(mode)
+    Row {
+        visible: !!root.current
+        spacing: Style.spacing.md
+        ButtonGroup {
+            objectName: "viewPicker"
+            foreground: Commons.Color.popups.text
+            options: [{value: "glance", label: tr.t("view.glance")}, {value: "geek", label: tr.t("view.geek")}]
+            value: root.glance ? "glance" : "geek"
+            onChanged: mode => root.viewRequested(mode)
+        }
+        Button {
+            objectName: "autoGeekToggle"
+            selected: root.automatic
+            focusable: true
+            bordered: true
+            foreground: Commons.Color.popups.text
+            text: tr.t(selected ? "auto.on" : "auto.off")
+            onClicked: root.preferenceRequested({autoGeek: !root.automatic})
+        }
     }
     PlainText {
         visible: root.saveFailed
@@ -147,6 +170,59 @@ Column {
             }
         }
         Caption { objectName: "alertsAge"; text: parent.src ? root.ageText(parent.src.fetchedAt) : "" }
+    }
+
+    Column {
+        visible: root.automatic && !!root.current
+        width: root.width
+        spacing: Style.space(5)
+        PlainText {
+            objectName: "autoReason"
+            width: parent.width
+            font.bold: true
+            text: root.warningHere ? tr.t("auto.warning")
+                : root.outlookRank < 0 ? tr.t("auto.unavailable")
+                : root.outlookRank === 0 ? tr.t("auto.below")
+                : tr.t(root.glance ? "auto.glance" : "auto.geek").arg(tr.t("auto." + root.levels[root.outlookRank - 1]))
+        }
+        PlainText {
+            width: parent.width
+            text: tr.t(root.minimumRank === 5 ? "auto.highOnly" : "auto.minimum").arg(tr.t("auto." + root.levels[root.minimumRank - 1]))
+        }
+        Flow {
+            id: thresholds
+            width: parent.width
+            spacing: Style.space(5)
+            readonly property int columns: width >= Style.space(360) ? 3 : 2
+            Repeater {
+                model: root.levels
+                delegate: Button {
+                    required property string modelData
+                    required property int index
+                    objectName: "threshold_" + modelData
+                    readonly property int rowSize: thresholds.columns === 3 && index >= 3 ? 2 : thresholds.columns
+                    width: Math.floor((thresholds.width - (rowSize - 1) * thresholds.spacing) / rowSize)
+                    foreground: Commons.Color.popups.text
+                    focusable: true
+                    bordered: true
+                    selected: root.minimumRank === index + 1
+                    text: tr.t("auto." + modelData)
+                    Accessible.name: text
+                    Accessible.checkable: true
+                    Accessible.checked: selected
+                    onClicked: if (!selected) root.preferenceRequested({autoGeekThreshold: modelData})
+                }
+            }
+        }
+        Button {
+            objectName: "autoWarning"
+            focusable: true
+            bordered: true
+            selected: root.warningOverride
+            foreground: Commons.Color.popups.text
+            text: tr.t(selected ? "auto.warningOn" : "auto.warningOff")
+            onClicked: root.preferenceRequested({autoGeekWarning: !root.warningOverride})
+        }
     }
 
     Column {

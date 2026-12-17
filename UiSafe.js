@@ -9,6 +9,23 @@ function plain(value, limit) {
 
 function number(value) { return typeof value === "number" && isFinite(value) }
 
+// Day 1 at the selected point only. -1 means unavailable, 0 means below Marginal.
+// Replays use their historical product window. Live outlooks must still be valid.
+function dayOneRank(day, now, replay) {
+    if (!day || day.day !== 1 || day.status !== "ok" || !day.data) return -1
+    var cat = day.data.cat
+    if (!cat || !Array.isArray(cat.labels)) return -1
+    if (!replay && !(Date.parse(cat.valid) <= now * 1000 && now * 1000 < Date.parse(cat.expires))) return -1
+    var categories = ["Marginal Risk", "Slight Risk", "Enhanced Risk", "Moderate Risk", "High Risk"]
+    var rank = 0
+    for (var label of cat.labels) {
+        var index = categories.indexOf(label)
+        if (index < 0 && label !== "General Thunderstorms Risk" && label !== "General Thunderstorms") return -1
+        rank = Math.max(rank, index + 1)
+    }
+    return rank
+}
+
 // Re-evaluate alert freshness even during a slow refresh or a frozen worker.
 // Keep the original object while current so the panel retains its expanded items.
 function currentAlerts(snapshot, now) {

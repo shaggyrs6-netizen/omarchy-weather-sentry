@@ -9,9 +9,9 @@ them, explained in plain English.
 > Weather Sentry explains official alerts. It never issues, softens or replaces them, and it
 > can fail: if your network, a data source or the plugin stops, you may not be warned.
 
-![Glance during the 6 December 2026 replay for Mount Juliet, Tennessee](screenshots/v0.6.0/glance-storm.png)
+![Auto Geek in Glance with a High threshold during the 6 December Mount Juliet replay](screenshots/v0.7.0/auto-glance-high.png)
 
-[Geek view](screenshots/v0.6.0/panel-mount-juliet.png) · [Winter](screenshots/v0.6.0/glance-winter.png) · [Heat](screenshots/v0.6.0/glance-heat.png) · [Cold](screenshots/v0.6.0/glance-cold.png)
+[Geek view](screenshots/v0.7.0/panel-mount-juliet.png) · [Winter](screenshots/v0.7.0/glance-winter.png) · [Heat](screenshots/v0.7.0/glance-heat.png) · [Cold](screenshots/v0.7.0/glance-cold.png)
 
 ## Choose a view
 
@@ -27,6 +27,24 @@ leaves the weather worker, places and notifications alone.
 
 Use Tab to move between controls, the arrow keys to choose a view, and Enter or Space
 to activate it. Page Up and Page Down scroll the panel.
+
+### Auto Geek
+
+Turn on **Auto Geek** beside Glance and Geek. Below the official alerts, choose a
+minimum SPC Day 1 outlook for the selected place. The choices are 1 Marginal,
+2 Slight (default), 3 Enhanced, 4 Moderate and 5 High. An outlook at or above
+that level switches the panel to Geek. A lower outlook returns it to Glance.
+Missing, stale or expired outlooks show as unavailable and do not trigger Geek.
+
+Optionally turn on **Also switch for NWS warnings**. A current warning for the
+selected place then switches to Geek regardless of the outlook. Both switches
+start off. These preferences change only the panel layout. They never open the
+popup or change alert delivery.
+
+Choosing Glance or Geek turns automation off. Switching Auto Geek off directly
+restores the previous manual view. Omarchy remembers your threshold and warning preference.
+
+**See the same storm replay three ways** · [High threshold in Glance](screenshots/v0.7.0/auto-glance-high.png) · [Slight threshold in Geek](screenshots/v0.7.0/auto-geek-slight.png) · [NWS warning override](screenshots/v0.7.0/auto-geek-warning.png)
 
 ## Reading the storm ingredients
 
@@ -127,6 +145,9 @@ In Omarchy's widget settings, or with `omarchy bar set shaggyrs6.weather-sentry 
 | Key | Values | Default |
 | --- | --- | --- |
 | `viewMode` | `auto` (installation default), `glance` or `geek` | `auto` |
+| `autoGeek` | Automatic panel view | `false` |
+| `autoGeekThreshold` | `marginal`, `slight`, `enhanced`, `moderate`, `high` | `slight` |
+| `autoGeekWarning` | Also use Geek for active NWS warnings when automation is enabled | `false` |
 | `units` | `us` (mph, inches, feet) or `metric` (km/h, mm, metres) | `us` |
 | `notifyWarnings` | `true` or `false` | `true` |
 | `notifyWatches` | `true` or `false` | `true` |

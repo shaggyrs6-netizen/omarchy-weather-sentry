@@ -52,6 +52,8 @@ ShellRoot {
             Sentry.SentryPanel {
                 id: panel
                 x: 20; y: 20; width: 420
+                viewSettings: widget.settings || ({})
+                onPreferenceRequested: changes => widget.saveViewSettings(changes)
                 viewMode: widget.viewMode
                 onViewRequested: mode => widget.chooseView(mode)
                 snapshot: svc.snapshot
@@ -480,11 +482,85 @@ ShellRoot {
             picker.changed("geek")
         }
 
+        function step13_autoGeek() {
+            load(demo)
+            widget.settings = {viewMode: "glance", units: "metric", notifyWarnings: false}
+            var cmd = JSON.stringify(svc.command)
+            var toggle = findChild(panel, "autoGeekToggle")
+            var picker = findChild(panel, "viewPicker")
+            verify(!panel.automatic && panel.glance)
+            mouseClick(toggle)
+            verify(panel.automatic && !panel.glance && !panel.warningOverride)
+            compare(panel.minimumRank, 2)
+            capture(panelBg, "auto-geek-slight")
+            var sample = clone(demo)
+            var day = sample.locations[0].spc.days[0]
+            var names = ["Marginal", "Slight", "Enhanced", "Moderate", "High"]
+            for (var i = 0; i < names.length; i++) {
+                var choice = findChild(panel, "threshold_" + names[i].toLowerCase())
+                mouseClick(choice)
+                compare(panel.minimumRank, i + 1)
+                for (var j = 4; j >= 0; j--) {
+                    day.data.cat.labels = [names[j] + " Risk"]
+                    load(sample)
+                    compare(panel.glance, j < i)
+                }
+            }
+            compare(widget.settings.autoGeekThreshold, "high")
+            // Use the unmodified replay for both threshold and warning screenshots.
+            load(demo)
+            verify(panel.glance && panel.outlookRank === 2)
+            capture(panelBg, "auto-glance-high")
+            findChild(panel, "autoWarning").clicked()
+            verify(panel.warningHere && !panel.glance)
+            capture(panelBg, "auto-geek-warning")
+            findChild(panel, "autoWarning").clicked()
+            verify(panel.glance)
+            day.data.cat.labels = ["General Thunderstorms Risk"]
+            load(sample)
+            compare(panel.outlookRank, 0)
+            day.data.cat.labels = ["High Risk"]
+            day.status = "stale"
+            load(sample)
+            verify(panel.glance && panel.outlookRank === -1)
+            findChild(panel, "autoWarning").clicked()
+            verify(panel.warningHere && !panel.glance)
+            compare(texts(panel, "alertEvent"), ["Flash Flood Warning", "Flood Watch"])
+            sample.locations[0].alerts.data.alerts.shift()
+            load(sample)
+            verify(panel.glance && !panel.warningHere)
+            day.status = "ok"
+            load(sample)
+            verify(!panel.glance)
+            panel.selectedId = "nashville"
+            verify(panel.glance)
+            panel.selectedId = ""
+            verify(!panel.glance)
+            delete sample.demo
+            day.data.cat.valid = new Date((sample.generatedAt - 60) * 1000).toISOString()
+            day.data.cat.expires = new Date((sample.generatedAt + 60) * 1000).toISOString()
+            load(sample)
+            verify(!panel.glance)
+            svc.now = sample.generatedAt + 61
+            verify(panel.glance && panel.outlookRank === -1)
+            load(demo)
+            verify(panel.warningHere)
+            picker.changed("glance")
+            verify(!panel.automatic && panel.glance)
+            toggle.clicked()
+            verify(panel.automatic && panel.warningHere && panel.minimumRank === 5)
+            toggle.clicked()
+            verify(!panel.automatic && panel.glance)
+            compare(JSON.stringify(svc.command), cmd)
+            compare(widget.settings.notifyWarnings, false)
+            widget.settings = {viewMode: "geek"}
+        }
+
         function test_all() {
             var steps = [step1_alert_pill_and_panel, step2_other_location_shows_missing_layers,
                          step3_pill_states, step4_stalled_worker_never_reads_as_current,
                          step5_markup_is_never_rendered, step7_settings_reach_the_worker,
-                         step9_winter_outlook_and_card, step11_views, step12_threats, step6_configure_and_bad_input,
+                         step9_winter_outlook_and_card, step11_views, step12_threats, step13_autoGeek, step6_configure_and_bad_input,
                          step8_search_and_save_location, step10_worker_recovers_after_repeated_failures]
             var done = 0
             try {

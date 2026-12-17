@@ -67,10 +67,14 @@ BarWidget {
         ? settings.viewMode : installedView.text().trim() === "geek" ? "geek" : "glance"
     property bool saveFailed: false
     function chooseView(mode) {
-        if (mode === viewMode || !["geek", "glance"].includes(mode)) return
+        if (!["geek", "glance"].includes(mode)) return
+        if (mode !== viewMode || (settings && settings.autoGeek === true))
+            saveViewSettings({viewMode: mode, autoGeek: false})
+    }
+    function saveViewSettings(changes) {
         // updateEntryInline replaces the entry. Keep units, notifications and other options.
         saveFailed = !(bar && bar.shell && typeof bar.shell.updateEntryInline === "function"
-            && bar.shell.updateEntryInline(moduleName, Object.assign({}, settings, {viewMode: mode})))
+            && bar.shell.updateEntryInline(moduleName, Object.assign({}, settings, changes)))
     }
 
     property bool opened: false
@@ -156,6 +160,8 @@ BarWidget {
                 id: panel
                 objectName: "panel"
                 width: parent.width
+                viewSettings: root.settings || ({})
+                onPreferenceRequested: changes => root.saveViewSettings(changes)
                 viewMode: root.viewMode
                 saveFailed: root.saveFailed
                 onViewRequested: mode => root.chooseView(mode)

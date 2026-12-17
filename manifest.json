@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "shaggyrs6.weather-sentry",
   "name": "Omarchy Weather Sentry",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "author": "Lee",
   "license": "MIT",
   "description": "Official NWS alerts for up to three saved US locations, first and word for word, then SPC and WPC outlooks and the atmospheric ingredients behind them in plain English. Not a replacement for NOAA Weather Radio or Wireless Emergency Alerts.",
@@ -23,6 +23,9 @@
     "defaultSection": "right",
     "defaults": {
       "viewMode": "auto",
+      "autoGeek": false,
+      "autoGeekThreshold": "slight",
+      "autoGeekWarning": false,
       "demoMode": false,
       "units": "us",
       "notifyWarnings": true,
@@ -33,9 +36,31 @@
         "key": "viewMode",
         "type": "enum",
         "label": "Panel view",
-        "description": "Auto opens Glance on new installs and Geek on upgrades from the original panel.",
+        "description": "Manual view. The auto value uses the installation default. Auto Geek is a separate switch.",
         "options": ["auto", "glance", "geek"],
         "defaultValue": "auto"
+      },
+      {
+        "key": "autoGeek",
+        "type": "boolean",
+        "label": "Auto Geek",
+        "description": "Switch between Glance and Geek for the selected place. Off restores your manual view.",
+        "defaultValue": false
+      },
+      {
+        "key": "autoGeekThreshold",
+        "type": "enum",
+        "label": "Auto Geek · SPC day 1 minimum",
+        "description": "1 Marginal, 2 Slight, 3 Enhanced, 4 Moderate, 5 High.",
+        "options": ["marginal", "slight", "enhanced", "moderate", "high"],
+        "defaultValue": "slight"
+      },
+      {
+        "key": "autoGeekWarning",
+        "type": "boolean",
+        "label": "Auto Geek for NWS warnings",
+        "description": "While Auto Geek is on, any current NWS warning here also opens the detailed view.",
+        "defaultValue": false
       },
       {
         "key": "units",
