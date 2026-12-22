@@ -51,6 +51,8 @@ ShellRoot {
         Rectangle { id: panelBg; width: 460; height: panel.implicitHeight + 40; color: Commons.Color.popups.background
             Sentry.SentryPanel {
                 id: panel
+                property bool launchSeen: false
+                onRadarLaunched: launchSeen = true
                 x: 20; y: 20; width: 420
                 viewSettings: widget.settings || ({})
                 onPreferenceRequested: changes => widget.saveViewSettings(changes)
@@ -556,11 +558,90 @@ ShellRoot {
             widget.settings = {viewMode: "geek"}
         }
 
+        function step14_radar() {
+            var oldState = panel.stateDirectory
+            panel.stateDirectory = Quickshell.env("WS_TEST_LOCATION_STATE") + "/../radar-state"
+            widget.settings = {viewMode: "glance", autoGeek: true, autoGeekWarning: true}
+            load(demo)
+            var loader = findChild(panel, "radarLoader")
+            verify(!loader.active)
+            verify(!findChild(panel, "radarToggle").visible)
+            var live = clone(demo)
+            delete live.demo
+            live.locations = [live.locations[0]]
+            var place = live.locations[0]
+            place.name = "Denver"
+            place.lat = 39.74
+            place.lon = -104.99
+            place.alerts.data.alerts[0].validUntil = live.generatedAt + 180
+            load(live)
+            var cmd = JSON.stringify(svc.command)
+            verify(!loader.active)
+            findChild(panel, "autoRadarToggle").clicked()
+            verify(widget.settings.autoRadar && !loader.active)
+            panel.panelOpen = true
+            tryVerify(() => !!loader.item && loader.item.frames.length > 1, 4000)
+            var radar = loader.item
+            tryCompare(findChild(radar, "radarSweep"), "status", Image.Ready)
+            verify(sceneY(findChild(panel, "alertsSection")) < sceneY(radar))
+            var play = findChild(radar, "radarPlay")
+            verify(!radar.playing)
+            compare(play.text, "Play")
+            compare(radar.index, radar.frames.length - 1)
+            var towns = texts(radar, "radarTown")
+            verify(towns.length > 0 && towns.length <= 5)
+            wait(1600)
+            compare(radar.index, radar.frames.length - 1)
+            play.clicked()
+            tryVerify(() => radar.index !== radar.frames.length - 1, 3000)
+            play.clicked()
+            verify(!radar.playing)
+            findChild(radar, "radarSlider").moved(1)
+            compare(radar.index, 1)
+            radar.omastorm = true
+            findChild(radar, "openOmastorm").clicked()
+            tryCompare(panel, "launchSeen", true, 3000)
+            radar.omastorm = false
+            verify(!findChild(radar, "openOmastorm").visible)
+            findChild(panel, "radarExpand").clicked()
+            verify(panel.wideRadar)
+            var oldTime = svc.now
+            svc.now = radar.latest.stamp + 1000
+            // A stalled alert worker switches off Auto Geek. A manual radar
+            // can instead stay open, but old scans must still be hidden.
+            verify(!loader.active || !radar.frame)
+            svc.now = oldTime
+            tryVerify(() => !!loader.item)
+            findChild(panel, "radarToggle").clicked()
+            verify(!loader.active && !panel.wideRadar)
+            panel.panelOpen = false
+            panel.panelOpen = true
+            verify(loader.active)
+            widget.chooseView("glance")
+            verify(!loader.active)
+            findChild(panel, "radarToggle").clicked()
+            verify(loader.active)
+            tryVerify(() => loader.item.frames.length > 1, 4000)
+            verify(!loader.item.playing)
+            compare(loader.item.index, loader.item.frames.length - 1)
+            findChild(loader.item, "radarMinutes").changed("120")
+            compare(loader.item.minutes, 120)
+            verify(!loader.item.playing)
+            findChild(loader.item, "radarIn").clicked()
+            compare(loader.item.miles, 70)
+            panel.panelOpen = false
+            verify(!loader.active)
+            compare(JSON.stringify(svc.command), cmd)
+            panel.stateDirectory = oldState
+            widget.settings = {viewMode: "geek"}
+            load(demo)
+        }
+
         function test_all() {
             var steps = [step1_alert_pill_and_panel, step2_other_location_shows_missing_layers,
                          step3_pill_states, step4_stalled_worker_never_reads_as_current,
                          step5_markup_is_never_rendered, step7_settings_reach_the_worker,
-                         step9_winter_outlook_and_card, step11_views, step12_threats, step13_autoGeek, step6_configure_and_bad_input,
+                         step9_winter_outlook_and_card, step11_views, step12_threats, step13_autoGeek, step14_radar, step6_configure_and_bad_input,
                          step8_search_and_save_location, step10_worker_recovers_after_repeated_failures]
             var done = 0
             try {

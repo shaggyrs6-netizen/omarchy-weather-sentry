@@ -13,6 +13,7 @@ ln -s "$ROOT" "$PREVIEW/Sentry"
 cp "$ROOT/tests/gui.qml" "$PREVIEW/shell.qml"
 export WS_TEST_SCREENSHOTS="${WS_TEST_SCREENSHOTS:-$ROOT/screenshots}"
 export WS_TEST_LOCATION_STATE="$PREVIEW/location-state"
+python3 -B "$ROOT/tests/test_radar.py" --seed "$PREVIEW/radar-state"
 mkdir -p "$WS_TEST_SCREENSHOTS"
 WS_TEST_DEMO="$(python3 -B "$ROOT/worker/sentry.py" demo)"
 WS_TEST_WINTER="$(python3 -B "$ROOT/worker/sentry.py" demo --winter)"
@@ -35,7 +36,14 @@ for kind, stamp in (("heat", "2025-07-28T10:00:00-05:00"), ("cold", "2025-01-22T
 PYTHON
 )
 export WS_TEST_HEAT="$(cat "$PREVIEW/heat")" WS_TEST_COLD="$(cat "$PREVIEW/cold")"
-timeout 60 qs --path "$PREVIEW/shell.qml" > "$PREVIEW/result.log" 2>&1 || true
+# Never open an actual desktop plugin from the isolated UI test.
+cat > "$PREVIEW/omarchy" <<'STUB'
+#!/bin/sh
+[ "$*" = "shell shell summon com.omastorm.radar {}" ] || exit 1
+echo ok
+STUB
+chmod 700 "$PREVIEW/omarchy"
+PATH="$PREVIEW:$PATH" timeout 60 qs --path "$PREVIEW/shell.qml" > "$PREVIEW/result.log" 2>&1 || true
 if grep -q 'REGRESSION PASS:' "$PREVIEW/result.log" && ! grep -qE 'REGRESSION FAIL|FAIL!|ERROR|TypeError|ReferenceError' "$PREVIEW/result.log"; then
   grep -E 'PASS|Totals' "$PREVIEW/result.log" | sed 's/\x1b\[[0-9;]*m//g'
   echo "screenshots: $(ls "$WS_TEST_SCREENSHOTS" | wc -l) in $WS_TEST_SCREENSHOTS"

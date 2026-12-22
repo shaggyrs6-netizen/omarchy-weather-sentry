@@ -5,6 +5,11 @@ names of the agencies and services that provide it.
 
 - **Alerts and outlooks** come from the US National Weather Service, Storm Prediction Center
   and Weather Prediction Center. US Government works, shown as published.
+- **Radar** uses [NOAA MRMS base reflectivity](https://opengeo.ncep.noaa.gov/geoserver/www/)
+  over [USGS The National Map orthoimagery](https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/) (USDA, USGS).
+  Labels use Census Gazetteer points ranked by [2024 Census place population estimates](https://www2.census.gov/programs-surveys/popest/datasets/2020-2024/cities/totals/sub-est2024.csv).
+  Rebuild the label index with `bin/build-radar-labels sub-est2024.csv worker/radar-towns.tsv.gz` in a checkout without that output file.
+  Radar and map downloads are cached locally and are not bundled with the plugin.
 - **Model values** come from [Open-Meteo](https://open-meteo.com/), which serves NOAA HRRR and
   GFS data. Weather data by Open-Meteo.com, licensed under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

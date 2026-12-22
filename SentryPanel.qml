@@ -29,6 +29,17 @@ Column {
         && current.alerts.status === "ok" && current.alerts.data.alerts.some(
             a => a.level === "warning" && a.messageType !== "Cancel"))
     readonly property bool glance: automatic ? !warningHere && outlookRank < minimumRank : viewMode === "glance"
+    property bool panelOpen: false
+    property bool wideRadar: false
+    property int radarChoice: -1  // -1 follows Auto Geek, 0 collapsed, 1 expanded
+    signal radarLaunched()
+    readonly property bool autoRadar: viewSettings.autoRadar === true
+    readonly property bool radarAvailable: !!current && !snapshot.demo && snapshot.state === "ok"
+    readonly property bool radarRequested: radarChoice < 0 ? autoRadar && automatic && !glance : radarChoice === 1
+    readonly property string radarPlace: current ? [current.id, current.lat, current.lon].join("/") : ""
+    onRadarPlaceChanged: { radarChoice = -1; wideRadar = false }
+    onPanelOpenChanged: if (!panelOpen) { radarChoice = -1; wideRadar = false }
+    onRadarRequestedChanged: if (!radarRequested) wideRadar = false
     property bool moreOutlooks: false
     readonly property bool allDays: !glance || moreOutlooks
     property string selectedId: ""
@@ -172,6 +183,43 @@ Column {
         Caption { objectName: "alertsAge"; text: parent.src ? root.ageText(parent.src.fetchedAt) : "" }
     }
 
+    Row {
+        visible: root.radarAvailable
+        spacing: Style.space(6)
+        Button {
+            objectName: "radarToggle"
+            focusable: true
+            bordered: true
+            selected: root.radarRequested
+            foreground: Commons.Color.popups.text
+            text: tr.t(selected ? "radar.close" : "radar.open")
+            onClicked: root.radarChoice = root.radarRequested ? 0 : 1
+        }
+        Button {
+            visible: root.radarRequested
+            objectName: "radarExpand"
+            focusable: true
+            bordered: true
+            foreground: Commons.Color.popups.text
+            text: tr.t(root.wideRadar ? "radar.compact" : "radar.expand")
+            onClicked: root.wideRadar = !root.wideRadar
+        }
+    }
+    Loader {
+        objectName: "radarLoader"
+        width: root.width
+        active: root.panelOpen && root.radarAvailable && root.radarRequested
+        visible: active
+        sourceComponent: RadarView {
+            place: root.current
+            metric: root.snapshot.units === "metric"
+            now: root.now
+            strings: tr
+            stateDirectory: root.stateDirectory
+            onLaunched: root.radarLaunched()
+        }
+    }
+
     Column {
         visible: root.automatic && !!root.current
         width: root.width
@@ -222,6 +270,18 @@ Column {
             foreground: Commons.Color.popups.text
             text: tr.t(selected ? "auto.warningOn" : "auto.warningOff")
             onClicked: root.preferenceRequested({autoGeekWarning: !root.warningOverride})
+        }
+        Button {
+            objectName: "autoRadarToggle"
+            focusable: true
+            bordered: true
+            selected: root.autoRadar
+            foreground: Commons.Color.popups.text
+            text: tr.t(selected ? "radar.autoOn" : "radar.autoOff")
+            onClicked: {
+                root.radarChoice = -1
+                root.preferenceRequested({autoRadar: !root.autoRadar})
+            }
         }
     }
 

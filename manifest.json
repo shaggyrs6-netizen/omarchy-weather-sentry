@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "shaggyrs6.weather-sentry",
   "name": "Omarchy Weather Sentry",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "author": "Lee",
   "license": "MIT",
   "description": "Official NWS alerts for up to three saved US locations, first and word for word, then SPC and WPC outlooks and the atmospheric ingredients behind them in plain English. Not a replacement for NOAA Weather Radio or Wireless Emergency Alerts.",
@@ -24,6 +24,7 @@
     "defaults": {
       "viewMode": "auto",
       "autoGeek": false,
+      "autoRadar": false,
       "autoGeekThreshold": "slight",
       "autoGeekWarning": false,
       "demoMode": false,
@@ -45,6 +46,13 @@
         "type": "boolean",
         "label": "Auto Geek",
         "description": "Switch between Glance and Geek for the selected place. Off restores your manual view.",
+        "defaultValue": false
+      },
+      {
+        "key": "autoRadar",
+        "type": "boolean",
+        "label": "Expand radar with Auto Geek",
+        "description": "When Auto Geek chooses Geek, load the NOAA radar loop and USGS map while the panel is open.",
         "defaultValue": false
       },
       {

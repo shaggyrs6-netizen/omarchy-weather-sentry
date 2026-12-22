@@ -1,0 +1,23 @@
+#!/usr/bin/env python3
+"""Join Census place estimates to the existing Gazetteer. Largest towns first."""
+import csv
+import gzip
+from pathlib import Path
+import sys
+
+root = Path(__file__).resolve().parents[1] / "worker"
+with open(sys.argv[1], encoding="latin-1", newline="") as source:
+    ranks = {r["STATE"] + r["PLACE"]: int(r["POPESTIMATE2024"])
+             for r in csv.DictReader(source) if r["SUMLEV"] == "162"}
+rows = []
+short = {"4752006": "Nashville", "2148006": "Louisville", "1836003": "Indianapolis",
+         "1303440": "Athens", "1304204": "Augusta", "2146027": "Lexington"}
+with gzip.open(root / "us-locations.tsv.gz", "rt") as places:
+    for line in places:
+        kind, code, name, state, lat, lon = line.rstrip().split("\t")
+        if kind != "place" or ranks.get(code, 0) < 5000:
+            continue
+        rows.append((ranks[code], short.get(code, name), lat, lon))
+with open(sys.argv[2], "xb") as out:
+    data = "".join(f"{name}\t{lat}\t{lon}\n" for _, name, lat, lon in sorted(rows, reverse=True))
+    out.write(gzip.compress(data.encode(), mtime=0))

@@ -78,6 +78,7 @@ BarWidget {
     }
 
     property bool opened: false
+    onOpenedChanged: if (opened) scroll.contentY = 0
     function open() { opened = true }
     function close() { opened = false }
 
@@ -132,7 +133,7 @@ BarWidget {
         owner: root
         open: root.opened
         focusTarget: panel.locationInput
-        contentWidth: popup.fittedContentWidth(Style.space(420))
+        contentWidth: popup.fittedContentWidth(Style.space(panel.wideRadar ? 840 : 420))
         contentHeight: popup.fittedContentHeight(panel.implicitHeight, Style.space(720))
 
         Flickable {
@@ -165,6 +166,8 @@ BarWidget {
                 viewMode: root.viewMode
                 saveFailed: root.saveFailed
                 onViewRequested: mode => root.chooseView(mode)
+                panelOpen: root.opened
+                onRadarLaunched: root.close()
                 snapshot: root.snapshot
                 now: root.svc ? root.svc.now : Date.now() / 1000
                 stalled: root.svc ? root.svc.stalled : false

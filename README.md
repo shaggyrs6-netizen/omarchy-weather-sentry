@@ -9,7 +9,9 @@ them, explained in plain English.
 > Weather Sentry explains official alerts. It never issues, softens or replaces them, and it
 > can fail: if your network, a data source or the plugin stops, you may not be warned.
 
-![Auto Geek in Glance with a High threshold during the 6 December Mount Juliet replay](screenshots/v0.7.0/auto-glance-high.png)
+**New in v0.8.0** · [Live radar](#radar) opens paused on the latest scan. Press Play to see how the returns have moved.
+
+![Expanded radar over Denver, 22 December 2026. NOAA MRMS returns over USDA and USGS imagery.](screenshots/v0.8.0/radar-denver-wide.png)
 
 [Geek view](screenshots/v0.7.0/panel-mount-juliet.png) · [Winter](screenshots/v0.7.0/glance-winter.png) · [Heat](screenshots/v0.7.0/glance-heat.png) · [Cold](screenshots/v0.7.0/glance-cold.png)
 
@@ -45,6 +47,33 @@ Choosing Glance or Geek turns automation off. Switching Auto Geek off directly
 restores the previous manual view. Omarchy remembers your threshold and warning preference.
 
 **See the same storm replay three ways** · [High threshold in Glance](screenshots/v0.7.0/auto-glance-high.png) · [Slight threshold in Geek](screenshots/v0.7.0/auto-geek-slight.png) · [NWS warning override](screenshots/v0.7.0/auto-geek-warning.png)
+
+## Radar
+
+[Compact map](screenshots/v0.8.0/radar-compact.png) · [Expanded map](screenshots/v0.8.0/radar-wide.png) · [Closer view](screenshots/v0.8.0/radar-zoom.png) · [Denver radar](screenshots/v0.8.0/radar-denver.png) · [Stale scan example](screenshots/v0.8.0/radar-stale.png)
+
+The dark aerial map shows up to five town labels in compact view and nine when expanded.
+
+In either view, open **Show radar** below the official alerts. The blue pin marks
+the selected point. The map covers the contiguous United States and starts about
+140 miles across. Use **+** or **−** for a closer look or a wider region. **Expand
+map** makes the panel wider even if you have no other radar app installed.
+
+- Choose **30**, **60** or **120 min**. The radar opens **paused on the latest scan**, including when Auto Geek expands it. Press **Play** to animate. The loop samples available NOAA MRMS base
+  reflectivity scans in five-minute intervals, or ten minutes for the two-hour
+  view. The first image is the newest available scan. Allow a few seconds for
+  earlier frames to arrive. Times use the desktop time zone.
+- Use **Pause** to stop the loop, drag the slider or focus it and use the arrow keys. **Latest**
+  stops on the newest frame. A blank area can mean no coverage or no returns.
+  Scans are observations, not a forecast. When the newest available scan is
+  over 15 minutes old the loop is hidden.
+- With Auto Geek enabled, turn on **Expand radar with Auto Geek** to show the
+  loop whenever Auto Geek selects the detailed view. It starts off. The option
+  never opens the popup itself. You can collapse the radar for the rest of that
+  visit. No live radar is shown during a demonstration.
+- **Open Omastorm · saved view** is available when the optional Omastorm plugin
+  is installed. It opens Omastorm with its own settings. Weather Sentry does
+  not send it a location. Its map may show a different place.
 
 ## Reading the storm ingredients
 
@@ -146,6 +175,7 @@ In Omarchy's widget settings, or with `omarchy bar set shaggyrs6.weather-sentry 
 | --- | --- | --- |
 | `viewMode` | `auto` (installation default), `glance` or `geek` | `auto` |
 | `autoGeek` | Automatic panel view | `false` |
+| `autoRadar` | Expand radar when Auto Geek selects Geek | `false` |
 | `autoGeekThreshold` | `marginal`, `slight`, `enhanced`, `moderate`, `high` | `slight` |
 | `autoGeekWarning` | Also use Geek for active NWS warnings when automation is enabled | `false` |
 | `units` | `us` (mph, inches, feet) or `metric` (km/h, mm, metres) | `us` |
@@ -161,11 +191,13 @@ In Omarchy's widget settings, or with `omarchy bar set shaggyrs6.weather-sentry 
 
 ## Privacy and network access
 
-The plugin itself makes no network requests. One Python worker does, using `curl`, only to
-these fixed HTTPS hosts, with timeouts, size limits and no redirects:
+The shared weather worker and an independent, on-demand radar helper use
+`curl` with fixed HTTPS hosts, timeouts, size limits and no redirects:
 
 | Host | What | How often |
 | --- | --- | --- |
+| `opengeo.ncep.noaa.gov` | NOAA radar timestamps and transparent image layers | While radar is open, check every two minutes and fetch missing frames |
+| `basemap.nationalmap.gov` | Muted USGS aerial imagery with a few locally added town names | On demand, cached for 24 hours per map area |
 | `api.weather.gov` | Active alerts for each saved place | Targets 5 minutes normally, 2 minutes during other active alerts, and 1 minute during a watch. Places share one request slot every 30 seconds. |
 | `www.spc.noaa.gov` | Convective outlooks, days 1 to 3 (national files, tested locally) | Every 30 to 60 minutes; day 1 every 15 while an alert is active |
 | `www.wpc.ncep.noaa.gov` | Excessive rainfall outlook, day 1, and Winter Storm Severity Index, days 1 to 3 (national files, about 0.6 MB each) | Every 30 minutes (rainfall); hourly to every 2 hours (winter) |
@@ -173,6 +205,7 @@ these fixed HTTPS hosts, with timeouts, size limits and no redirects:
 | `mapservices.weather.noaa.gov` | NWS HeatRisk (experimental), 7 days, for each saved place | Every 3 hours |
 
 - **What's shared:** city and ZIP searches run locally. NWS and Open-Meteo receive the saved coordinates rounded to 4 decimal places, which are used to look up alerts and model data. Saved names stay local.
+- **Radar privacy.** Opening radar, manually or through Auto Geek, sends a map bounding box to NOAA and USGS. The centre is rounded to a 10 km Web Mercator grid, which still reveals the approximate area. The pin is positioned locally. Radar has its own lock, cache and budget in the private `radar/` state folder. It never holds up alert polling. Cached radar frames expire after three hours and old cache entries are pruned on use.
 - **Request budget:** the budget is saved to disk before every request. Failures back off from 20 seconds to 10 minutes, and any `Retry-After` a server sends is honoured.
 - **Alert delivery:** the worker updates the bar and panel and sends eligible notifications before refreshing outlooks. It checks again when a poll is due between outlook requests. Several watched places can take longer because they share the NWS request limit.
 - **Alert freshness:** malformed responses leave the last valid check in place. Expired and cancelled messages drop out of the alert list. The desktop independently marks alert data stale after ten minutes, even during a slow refresh.

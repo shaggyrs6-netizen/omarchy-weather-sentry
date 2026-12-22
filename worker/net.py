@@ -31,6 +31,8 @@ VERSION = _manifest_version()
 USER_AGENT = f"OmarchyWeatherSentry/{VERSION} (https://github.com/shaggyrs6-netizen)"
 ALLOWED_HOSTS = {
     "api.weather.gov",
+    "opengeo.ncep.noaa.gov",
+    "basemap.nationalmap.gov",
     "www.spc.noaa.gov",
     "www.wpc.ncep.noaa.gov",
     "api.open-meteo.com",
