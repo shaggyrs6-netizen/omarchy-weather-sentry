@@ -9,7 +9,17 @@ them, explained in plain English.
 > Weather Sentry explains official alerts. It never issues, softens or replaces them, and it
 > can fail: if your network, a data source or the plugin stops, you may not be warned.
 
-**New in v0.8.0** · [Live radar](#radar) opens paused on the latest scan. Press Play to see how the returns have moved.
+## Visual alerts in v0.8.1
+
+Tornado and Severe Thunderstorm desktop notifications now show the bloodhound.
+Yellow means a watch, red means a warning. Look for a funnel for tornadoes and
+lightning for severe thunderstorms. The official event name stays in the text.
+
+![Four labelled test notifications rendered by Omarchy](screenshots/v0.8.1/visual-alerts.png)
+
+[Glance replay](screenshots/v0.8.1/glance-storm.png) · [Auto Geek replay](screenshots/v0.8.1/auto-geek-slight.png) · [City and ZIP setup](screenshots/v0.8.1/panel-location-zip.png)
+
+[Live radar](#radar) opens paused on the latest scan. Press Play to see how the returns have moved.
 
 ![Expanded radar over Denver, 22 December 2026. NOAA MRMS returns over USDA and USGS imagery.](screenshots/v0.8.0/radar-denver-wide.png)
 
@@ -109,6 +119,10 @@ The following are display rules for the models, not official warning criteria.
   3. **A 12-hour timeline** showing when each ingredient peaks, against the SPC outlook window.
   4. **Six hazard cards:** Tornado, Large hail, Damaging wind, Flash flooding, Winter weather, and Heat and cold. Each card shows the official layer (SPC, WPC, WSSI or HeatRisk), the ingredients with units and times, and plain-English sentences. Every value names its model and run time, and every card shows how old its data is.
 - **Notifications.** Each NWS warning or watch for a saved place notifies once, and again for each NWS update. A restart sends nothing again.
+  - Tornado and Severe Thunderstorm notifications use four local bloodhound icons.
+    Yellow indicates a watch and red indicates a warning. A funnel marks a tornado
+    alert and lightning marks a severe thunderstorm alert. Read the official event
+    name and text for details. Other events keep the standard alert symbol.
   - Warnings are critical: they stay on screen and get through Do Not Disturb and fullscreen windows.
   - Watches are normal and respect Do Not Disturb.
   - Advisories, statements, outlooks and ingredients never notify.

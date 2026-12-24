@@ -18,6 +18,7 @@
 import subprocess
 import time
 from datetime import datetime
+from pathlib import Path
 
 from .state import read_local, write_local
 
@@ -29,6 +30,14 @@ APP_NAME = "Omarchy Weather Sentry"
 BREAKTHROUGH_APP_NAME = "notify-send"
 HELPER = "omarchy-notification-send"
 GLYPH = "\U000F0026"        # md-alert
+# Fixed local assets only. Omarchy gives image-path priority over app icon lookup.
+ICON_DIR = Path(__file__).resolve().parent / "icons"
+EVENT_ICONS = {
+    "Tornado Watch": "tornado-watch.png",
+    "Tornado Warning": "tornado-warning.png",
+    "Severe Thunderstorm Watch": "severe-thunderstorm-watch.png",
+    "Severe Thunderstorm Warning": "severe-thunderstorm-warning.png",
+}
 MAX_ATTEMPTS = 3
 KEEP_SECONDS = 14 * 86400
 MAX_TEXT = 400
@@ -89,7 +98,11 @@ def message(alert, loc, location_count):
         app, urgency = BREAKTHROUGH_APP_NAME, "critical"
     else:
         app, urgency = APP_NAME, "normal"
-    return [HELPER, "--app-name", app, "-u", urgency, "-g", GLYPH, headline, body]
+    args = [HELPER, "--app-name", app, "-u", urgency, "-g", GLYPH]
+    icon = EVENT_ICONS.get(alert.get("event"))
+    if icon and (ICON_DIR / icon).is_file():
+        args.extend(["--image", str(ICON_DIR / icon)])
+    return args + [headline, body]
 
 
 def send(argv):

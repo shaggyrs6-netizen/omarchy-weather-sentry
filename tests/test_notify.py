@@ -9,6 +9,7 @@ import stat
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from datetime import datetime
 from pathlib import Path
 
@@ -150,6 +151,31 @@ class MessageText(unittest.TestCase):
         self.assertEqual(argv[7], "Flash Flood Warning")
         self.assertEqual(argv[8], a["headline"])
 
+    def test_four_bloodhound_images_preserve_delivery(self):
+        for hazard in ("Tornado", "Severe Thunderstorm"):
+            for kind in ("Watch", "Warning"):
+                event = hazard + " " + kind
+                with self.subTest(event=event):
+                    a = alert("a", event, headline="Official text & timing")
+                    argv = notify.message(a, HOME, 1)
+                    name = event.lower().replace(" ", "-") + ".png"
+                    icon = ROOT / "worker" / "icons" / name
+                    self.assertEqual(argv[7:], ["--image", str(icon), event, "Official text &amp; timing"])
+                    self.assertEqual(icon.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+                    app, urgency = (("notify-send", "critical") if kind == "Warning"
+                                    else ("Omarchy Weather Sentry", "normal"))
+                    self.assertEqual(argv[1:7], ["--app-name", app, "-u", urgency, "-g", notify.GLYPH])
+
+    def test_missing_icon_keeps_warning_and_glyph(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(notify, "ICON_DIR", Path(tmp)):
+            argv = notify.message(alert("a", "Tornado Warning"), HOME, 1)
+        self.assertNotIn("--image", argv)
+        self.assertEqual(argv[4:8], ["critical", "-g", notify.GLYPH, "Tornado Warning"])
+
+    def test_only_exact_event_names_get_images(self):
+        for event in ("Tornado Watch Update", "Flood Watch", "../Tornado Warning", "Tornado Warning "):
+            self.assertNotIn("--image", notify.message(alert("a", event), HOME, 1))
+
     def test_watch_uses_own_name_and_respects_quiet(self):
         argv = notify.message(alert("v", "Tornado Watch"), {"name": "Home"}, 1)
         self.assertEqual(argv[1:5], ["--app-name", "Omarchy Weather Sentry", "-u", "normal"])
@@ -167,7 +193,7 @@ class MessageText(unittest.TestCase):
 
     def test_place_named_when_several(self):
         argv = notify.message(alert("w", "Tornado Watch"), {"name": "Office"}, 2)
-        self.assertEqual(argv[7], "Tornado Watch · Office")
+        self.assertEqual(argv[-2], "Tornado Watch · Office")
 
     def test_markup_and_option_injection_neutralised(self):
         a = alert("w", "--exec Tornado Warning", headline="<img src='https://example.invalid/x'> & <b>hi</b>\nline")
