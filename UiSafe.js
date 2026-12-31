@@ -40,10 +40,9 @@ function currentAlerts(snapshot, now) {
         })
         if (!stale && active.length === layer.data.alerts.length) return loc
         changed = true
-        return Object.assign({}, loc, {alerts: {
-            status: stale ? "stale" : "ok", fetchedAt: layer.fetchedAt,
-            data: stale ? null : {alerts: active}
-        }})
+        return Object.assign({}, loc, {alerts: Object.assign({}, layer, {
+            status: stale ? "stale" : "ok", data: stale ? null : {alerts: active}
+        })})
     })
     if (!changed) return snapshot
     var best = null
@@ -55,7 +54,10 @@ function currentAlerts(snapshot, now) {
                         locationId: loc.id, locationName: loc.name}
         }
     }
-    return Object.assign({}, snapshot, {locations: locations, pill: best || {kind: "nodata"}})
+    var unavailable = locations.find(l => l.alerts.issue)
+    var fallback = unavailable ? {kind: "nodata", locationId: unavailable.id, locationName: unavailable.name}
+                               : {kind: "nodata"}
+    return Object.assign({}, snapshot, {locations: locations, pill: best || fallback})
 }
 
 function validSnapshot(v) {

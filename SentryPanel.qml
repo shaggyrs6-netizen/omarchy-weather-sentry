@@ -61,6 +61,13 @@ Column {
 
     Translations { id: tr; directory: Qt.resolvedUrl("i18n") }
 
+    function localTime(stamp) {
+        var date = new Date(stamp * 1000)
+        var today = new Date(root.now * 1000)
+        return Qt.formatDateTime(date, date.toDateString() === today.toDateString()
+            ? "h:mm AP t" : "d MMM h:mm AP t")
+    }
+
     function ageText(fetchedAt) {
         var m = Safe.ageMinutes(fetchedAt, root.now)
         if (m < 0) return tr.t("age.never")
@@ -155,7 +162,12 @@ Column {
 
     // --- 1. official alerts -----------------------------------------------------
     Column {
+        id: alertsSection
         objectName: "alertsSection"
+        readonly property var issue: src && !root.stalled ? src.issue || null : null
+        readonly property var backup: issue && issue.bulletins && src.status !== "ok"
+            && root.now >= issue.bulletins.asOf && root.now - issue.bulletins.asOf <= 300
+            ? issue.bulletins : null
         visible: root.current !== null
         width: root.width
         spacing: Style.space(6)
@@ -165,7 +177,7 @@ Column {
         PlainText {
             objectName: "alertsStatus"
             width: root.width
-            visible: !parent.src || parent.src.status !== "ok" || parent.items.length === 0
+            visible: !parent.issue && (!parent.src || parent.src.status !== "ok" || parent.items.length === 0)
             text: !parent.src ? "" : parent.src.status === "missing" ? tr.t("panel.alertsMissing").arg(root.current.name)
                 : parent.src.status === "stale" ? tr.t("panel.alertsStale").arg(root.current.name)
                 : tr.t("panel.noAlerts").arg(root.current.name)
@@ -180,7 +192,72 @@ Column {
                 strings: tr
             }
         }
-        Caption { objectName: "alertsAge"; text: parent.src ? root.ageText(parent.src.fetchedAt) : "" }
+        Column {
+            width: root.width
+            visible: !!alertsSection.issue
+            spacing: Style.space(4)
+            PlainText {
+                objectName: "outageTitle"
+                width: parent.width
+                font.bold: true
+                color: Commons.Color.urgent
+                text: alertsSection.issue ? tr.t("outage." + alertsSection.issue.kind).arg(root.current.name) : ""
+            }
+            PlainText {
+                objectName: "outageLast"
+                width: parent.width
+                text: alertsSection.src && Safe.number(alertsSection.src.fetchedAt)
+                    ? tr.t("outage.last").arg(root.localTime(alertsSection.src.fetchedAt)) : tr.t("outage.never")
+            }
+            PlainText {
+                objectName: "outageRetry"
+                width: parent.width
+                text: alertsSection.issue && alertsSection.issue.retryAt > root.now
+                    ? tr.t("outage.next").arg(root.localTime(alertsSection.issue.retryAt)) : tr.t("outage.retry")
+            }
+            PlainText {
+                objectName: "capTitle"
+                width: parent.width
+                visible: !!alertsSection.backup
+                text: alertsSection.backup ? tr.t("outage.archive").arg(root.localTime(alertsSection.backup.asOf)) : ""
+                font.bold: true
+            }
+            Repeater {
+                model: alertsSection.backup ? alertsSection.backup.items.filter(
+                    a => a.sent <= root.now && root.now < a.until) : []
+                delegate: PlainText {
+                    required property var modelData
+                    objectName: "capBulletin"
+                    width: root.width
+                    text: tr.t("outage.bulletin").arg(Safe.plain(modelData.event, 64))
+                        .arg(Safe.plain(modelData.office, 4)).arg(root.localTime(modelData.sent))
+                    font.bold: true
+                }
+            }
+            PlainText {
+                width: parent.width
+                visible: !!alertsSection.backup
+                text: tr.t("outage.partial")
+            }
+            PlainText {
+                objectName: "outageOther"
+                width: parent.width
+                visible: !!(alertsSection.issue && root.current && root.current.ingredients.status === "ok"
+                    && Safe.dayOneRank(root.current.spc.days[0], root.now, false) >= 0)
+                text: tr.t("outage.other")
+                font.pixelSize: Style.font.bodySmall
+            }
+            PlainText {
+                width: parent.width
+                text: tr.t("outage.action")
+                font.bold: true
+            }
+        }
+        Caption {
+            objectName: "alertsAge"
+            visible: !alertsSection.issue
+            text: parent.src ? root.ageText(parent.src.fetchedAt) : ""
+        }
     }
 
     Row {

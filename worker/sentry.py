@@ -30,7 +30,7 @@ sys.path.insert(0, str(ROOT))
 from rules import hazards  # noqa: E402
 from rules.engine import evaluate  # noqa: E402
 from worker import locations as saved  # noqa: E402
-from worker import kml, location_index, notify, sources, summary  # noqa: E402
+from worker import bulletins, kml, location_index, notify, sources, summary  # noqa: E402
 from worker.derived import add_derived  # noqa: E402
 from worker.models import merge  # noqa: E402
 from worker.net import FeedError, get_json  # noqa: E402
@@ -128,6 +128,24 @@ def refresh(directory, locs, now=None, fetch=get_json, units="us", on_alerts=Non
     return snapshot
 
 
+def alert_issue(entry, retry_at):
+    """Only pass classified poll failures to the UI, never server-supplied text."""
+    if not entry.get("failures"):
+        return None
+    code = entry.get("httpStatus")
+    if code == 429:
+        kind = "limited"
+    elif code == 0:
+        kind = "connection"
+    elif code == -1:
+        kind = "invalid"
+    elif isinstance(code, int) and 500 <= code < 600:
+        kind = "service"
+    else:
+        kind = "failed"
+    return {"kind": kind, "retryAt": retry_at}
+
+
 def _refresh(directory, locs, now, fetch, units, on_alerts):
     """Return the snapshot and the next time an NWS poll is eligible."""
     clock = time.time if now is None else lambda: now
@@ -142,6 +160,10 @@ def _refresh(directory, locs, now, fetch, units, on_alerts):
             caps[name] = cfg["cap"]
     # All point queries share the NWS host limit, including after a restart.
     caps["nws_alerts"] = 86400 // NWS_REQUEST_INTERVAL
+    caps["cap_host"] = 2400
+    for loc in locs:
+        caps["region:" + loc["id"]] = 4
+        caps["cap:" + loc["id"]] = 480
     budget = Budget(directory, caps)
 
     def local_cache(name, loc):
@@ -192,6 +214,7 @@ def _refresh(directory, locs, now, fetch, units, on_alerts):
             data = _fetch_local("nws_alerts", loc, fetch)
         except FeedError as error:
             finished = clock()
+            budget.data[key]["failedPoint"] = point_key(loc)
             budget.failure(key, finished, error.code, error.retry_after)
             if error.code == 429 or error.retry_after:
                 budget.failure(shared, finished, error.code, max(NWS_REQUEST_INTERVAL, error.retry_after))
@@ -200,6 +223,7 @@ def _refresh(directory, locs, now, fetch, units, on_alerts):
         cache = {"point": point_key(loc), "fetchedAt": finished, "data": data}
         write_local(cache_dir / loc["id"] / "nws_alerts.json", cache)
         alerts[loc["id"]] = cache
+        budget.data[key].pop("failedPoint", None)
         budget.success(key, max(at + NWS_REQUEST_INTERVAL, finished + alert_interval(cache, finished)))
         budget.success(shared)
         return True
@@ -208,7 +232,26 @@ def _refresh(directory, locs, now, fetch, units, on_alerts):
         caches = {loc["id"]: {**{n: local_cache(n, loc) for n in PER_LOCATION},
                               **{n: _national_for(national_cache(n), loc) for n in NATIONAL}}
                   for loc in locs}
-        return build_snapshot(locs, caches, at, units)
+        issues = {}
+        # Include both the per-place backoff and the shared host limit. A retry
+        # time is the earliest eligible slot, not a promise of a successful poll.
+        shared = budget.next_allowed_at("nws_alerts", at)
+        for deadline, _, loc in alert_deadlines(at):
+            entry = budget.data.get(f"nws_alerts:{loc['id']}", {})
+            # Older budgets have no point. Only trust them with a matching cache.
+            point = entry.get("failedPoint") or (alerts[loc["id"]] or {}).get("point")
+            if point == point_key(loc):
+                issue = alert_issue(entry, max(shared, deadline))
+                if issue:
+                    issues[loc["id"]] = issue
+                    primary = alerts[loc["id"]]
+                    if _status(primary, "nws_alerts", at) != "ok":
+                        backup = local_cache("bulletins", loc)
+                        if (backup and backup.get("data") and
+                                backup["fetchedAt"] > (primary or {}).get("fetchedAt", 0)
+                                and 0 <= at - backup["data"]["asOf"] <= 300):
+                            issue["bulletins"] = backup["data"]
+        return build_snapshot(locs, caches, at, units, issues=issues)
 
     def deliver_cached_alerts():
         if on_alerts is not None:
@@ -227,6 +270,63 @@ def _refresh(directory, locs, now, fetch, units, on_alerts):
     deliver_cached_alerts()
     alert_active = any(cache and any(notify.is_active(a, clock()) for a in cache["data"]["alerts"])
                        for cache in alerts.values())
+
+    # Learn the county and office only in a spare primary host slot. Never
+    # make a point lookup during an outage or delay a due alert check.
+    at = clock()
+    if (not alert_active and budget.allowed("nws_alerts", at)
+            and all(d > at + 40 for d, _, _ in alert_deadlines(at))
+            and all(c and at - c["fetchedAt"] >= 60 for c in alerts.values())
+            and all(not budget.data.get("nws_alerts:" + l["id"], {}).get("failures") for l in locs)):
+        for loc in locs:
+            key = "region:" + loc["id"]
+            area = local_cache("region", loc)
+            if (area and 0 <= at - area["fetchedAt"] < 7 * 86400) or not budget.allowed(key, at):
+                continue
+            budget.spend("nws_alerts", at, NWS_REQUEST_INTERVAL)
+            budget.spend(key, at, 3600)
+            try:
+                region = bulletins.region(fetch("https://api.weather.gov/points/" + point_key(loc), timeout=5))
+            except FeedError as err:
+                budget.failure(key, clock(), err.code, max(3600, err.retry_after))
+                if err.code == 429 or err.retry_after:
+                    budget.failure("nws_alerts", clock(), err.code, max(30, err.retry_after))
+            else:
+                write_local(cache_dir / loc["id"] / "region.json",
+                            {"point": point_key(loc), "fetchedAt": at, "data": region})
+                budget.success(key, at + NWS_REQUEST_INTERVAL)
+            break
+
+    def archive_fetch(url, **options):
+        if not budget.allowed("cap_host", clock()):
+            raise FeedError(429, 180)
+        budget.spend("cap_host", clock(), 0)
+        return fetch_outlook(url, **options)
+
+    for loc in locs:
+        at = clock()
+        key = "cap:" + loc["id"]
+        failure = budget.data.get("nws_alerts:" + loc["id"], {})
+        if (not failure.get("failures") or failure.get("failedPoint") != point_key(loc)
+                or _status(alerts[loc["id"]], "nws_alerts", at) == "ok"
+                or not budget.allowed(key, at) or not budget.allowed("cap_host", at)):
+            continue
+        area = local_cache("region", loc)
+        if not area or not 0 <= at - area["fetchedAt"] < 14 * 86400:
+            continue
+        budget.spend(key, at, 180)
+        path = cache_dir / loc["id"] / "bulletins.json"
+        write_local(path, {"point": point_key(loc), "fetchedAt": at, "data": None})
+        try:
+            data = bulletins.recent(archive_fetch, loc, area["data"], at)
+        except FeedError as err:
+            budget.failure(key, clock(), err.code, max(180, err.retry_after))
+            if err.code == 429 or err.retry_after:
+                budget.failure("cap_host", clock(), err.code, max(180, err.retry_after))
+        else:
+            budget.success(key)
+            budget.success("cap_host")
+            write_local(path, {"point": point_key(loc), "fetchedAt": at, "data": data})
 
     mode = "ttl_active" if alert_active else "ttl"
     for name in ("open_meteo", "heatrisk"):
@@ -321,8 +421,11 @@ def build_location(loc, cache, now, units="us"):
     return out
 
 
-def build_snapshot(locs, caches, now, units="us"):
+def build_snapshot(locs, caches, now, units="us", *, issues=None):
     locations = [build_location(loc, caches.get(loc["id"], {}), now, units) for loc in locs]
+    for location in locations:
+        if issues and location["id"] in issues:
+            location["alerts"]["issue"] = issues[location["id"]]
     # Safety rule 5: only an NWS warning or watch may notify; never advisories,
     # statements or cancellations. Phase 2 lists them; Phase 3 sends them.
     notify = [{"locationId": loc["id"], "alertId": a["id"]}

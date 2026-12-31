@@ -31,6 +31,7 @@ VERSION = _manifest_version()
 USER_AGENT = f"OmarchyWeatherSentry/{VERSION} (https://github.com/shaggyrs6-netizen)"
 ALLOWED_HOSTS = {
     "api.weather.gov",
+    "tgftp.nws.noaa.gov",
     "opengeo.ncep.noaa.gov",
     "basemap.nationalmap.gov",
     "www.spc.noaa.gov",
@@ -98,7 +99,7 @@ def parse_response(raw):
     return status, headers, body
 
 
-def get_json(url, accept=None, timeout=30, binary=False):
+def get_json(url, accept=None, timeout=30, binary=False, prefix=None):
     """GET url and return parsed JSON, or the raw bytes when binary=True (KMZ files).
     Raises FeedError on any failure."""
     parts = urlsplit(url)
@@ -110,6 +111,8 @@ def get_json(url, accept=None, timeout=30, binary=False):
            "--max-time", str(timeout), "--connect-timeout", "10",
            "--max-filesize", str(MAX_BODY), "--max-redirs", "0",
            "--user-agent", USER_AGENT, "--config", "-"]
+    if prefix:
+        cmd += ["--range", f"0-{prefix - 1}"]
     if accept:
         cmd += ["--header", f"Accept: {accept}"]
     try:
@@ -121,7 +124,13 @@ def get_json(url, accept=None, timeout=30, binary=False):
     if proc.returncode != 0 or not proc.stdout:
         raise FeedError(-1 if proc.returncode == 63 else 0)  # 63 = max-filesize exceeded
     status, headers, body = parse_response(proc.stdout)
-    if status != 200:
+    if prefix and len(body) > prefix:
+        raise FeedError(-1)
+    if prefix and status == 206:
+        if (len(body) != prefix or not re.fullmatch(
+                rf"bytes 0-{prefix - 1}/[0-9]+", headers.get("content-range", ""))):
+            raise FeedError(-1)
+    elif status != 200:
         raise FeedError(status, parse_retry_after(headers.get("retry-after")))
     if binary:
         return body

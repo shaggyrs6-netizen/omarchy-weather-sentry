@@ -53,7 +53,8 @@ def pill(locations):
         _, a, loc = best
         return {"kind": "alert", "level": alert_level(a), "text": a["event"],
                 "locationId": loc["id"], "locationName": loc["name"]}
-    unavailable = [loc for loc in locations if loc["alerts"]["status"] != "ok"]
+    unavailable = [loc for loc in locations
+                   if loc["alerts"]["status"] != "ok" or loc["alerts"].get("issue")]
     if unavailable:
         return {"kind": "nodata", "locationId": unavailable[0]["id"],
                 "locationName": unavailable[0]["name"]}

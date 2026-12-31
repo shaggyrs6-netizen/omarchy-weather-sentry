@@ -231,6 +231,37 @@ class StateAndBudget(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_service_outage_and_recovery(self):
+        feed = FakeFeed()
+        feed.alerts = {"features": []}
+        refresh(self.dir, [HOME], now=NOON, fetch=feed)
+        feed.fail = {"api.weather.gov": FeedError(502, 900)}
+        for elapsed in (300, 650):
+            snap = refresh(self.dir, [HOME], now=NOON + elapsed, fetch=feed)
+            layer = snap["locations"][0]["alerts"]
+            self.assertEqual(layer["fetchedAt"], NOON)
+            self.assertEqual(layer["issue"], {"kind": "service", "retryAt": NOON + 1200})
+            self.assertEqual(snap["pill"]["kind"], "nodata")
+            self.assertEqual(snap["notify"], [])
+        moved = refresh(self.dir, [dict(HOME, lat=39)], now=NOON + 700, fetch=feed)
+        self.assertNotIn("issue", moved["locations"][0]["alerts"])
+        feed.fail = {}
+        recovered = refresh(self.dir, [HOME], now=NOON + 1201, fetch=feed)
+        self.assertNotIn("issue", recovered["locations"][0]["alerts"])
+        self.assertEqual(recovered["locations"][0]["alerts"]["status"], "ok")
+        self.assertNotEqual(recovered["pill"]["kind"], "nodata")
+
+    def test_first_poll_failure_reasons_and_shared_delay(self):
+        for code, kind in [(0, "connection"), (-1, "invalid"), (403, "failed"),
+                           (429, "limited"), (503, "service")]:
+            with self.subTest(code=code):
+                snap = refresh(self.dir / str(code), [HOME], now=NOON,
+                               fetch=FakeFeed(fail={"api.weather.gov": FeedError(code)}))
+                layer = snap["locations"][0]["alerts"]
+                self.assertIsNone(layer["fetchedAt"])
+                self.assertEqual(layer["issue"], {"kind": kind, "retryAt": NOON + 30})
+                self.assertEqual(snap["pill"]["kind"], "nodata")
+
     def test_malformed_refresh_keeps_previous_watch_until_stale(self):
         feed = FakeFeed()
         feed.alerts = watch_feed()
@@ -238,6 +269,7 @@ class StateAndBudget(unittest.TestCase):
         feed.alerts = {"features": None}
         snap = refresh(self.dir, [HOME], now=NOON + 61, fetch=feed)
         self.assertEqual(snap["pill"]["text"], "Tornado Watch")
+        self.assertEqual(snap["locations"][0]["alerts"]["issue"]["kind"], "invalid")
         self.assertEqual(snap["locations"][0]["alerts"]["fetchedAt"], NOON)
         snap = refresh(self.dir, [HOME], now=NOON + 601, fetch=feed)
         self.assertEqual(snap["pill"]["kind"], "nodata")

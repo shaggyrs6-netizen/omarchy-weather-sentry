@@ -9,6 +9,19 @@ them, explained in plain English.
 > Weather Sentry explains official alerts. It never issues, softens or replaces them, and it
 > can fail: if your network, a data source or the plugin stops, you may not be warned.
 
+## During an NWS outage in v0.8.2
+
+Open the panel to see when the last alert check succeeded and when Weather Sentry can retry.
+If the primary data goes stale, the panel can also show recent NWS tornado and severe
+thunderstorm bulletins for your saved place. These can lag behind cancellations.
+The archive cannot confirm which alerts are active or send desktop notifications.
+
+The screenshots below use simulated data. See [how the backup works](#privacy-and-network-access).
+
+![Simulated NWS outage and automatic retry](screenshots/v0.8.2/alerts-service-unavailable.png)
+
+![Simulated outage with an archived tornado watch](screenshots/v0.8.2/recent-bulletins.png)
+
 ## Visual alerts in v0.8.1
 
 Tornado and Severe Thunderstorm desktop notifications now show the bloodhound.
@@ -108,7 +121,7 @@ The following are display rules for the models, not official warning criteria.
   3. Today's WPC winter severity (Minor and up), shown as "Winter: MODERATE" with a snowflake.
   4. A quiet icon.
 
-  If alerts for any place are out of date, it says **No alert data**, never the quiet icon.
+  Active official alerts take priority. A failed check or stale alert data never produces the quiet icon.
 - **The panel**, in a fixed order:
   1. **Official NWS alerts.** The full text is one click away.
   2. **Outlooks**, as the agencies label them:
@@ -212,7 +225,8 @@ The shared weather worker and an independent, on-demand radar helper use
 | --- | --- | --- |
 | `opengeo.ncep.noaa.gov` | NOAA radar timestamps and transparent image layers | While radar is open, check every two minutes and fetch missing frames |
 | `basemap.nationalmap.gov` | Muted USGS aerial imagery with a few locally added town names | On demand, cached for 24 hours per map area |
-| `api.weather.gov` | Active alerts for each saved place | Targets 5 minutes normally, 2 minutes during other active alerts, and 1 minute during a watch. Places share one request slot every 30 seconds. |
+| `api.weather.gov` | Active alerts and a weekly county and office lookup for each saved place | Targets 5 minutes normally, 2 minutes during other active alerts, and 1 minute during a watch. Places share one request slot every 30 seconds. |
+| `tgftp.nws.noaa.gov` | National NWS CAP bulletin index and selected public bulletins, matched locally | During an alert outage only, at most once every 3 minutes per place, up to six bulletin downloads per check |
 | `www.spc.noaa.gov` | Convective outlooks, days 1 to 3 (national files, tested locally) | Every 30 to 60 minutes; day 1 every 15 while an alert is active |
 | `www.wpc.ncep.noaa.gov` | Excessive rainfall outlook, day 1, and Winter Storm Severity Index, days 1 to 3 (national files, about 0.6 MB each) | Every 30 minutes (rainfall); hourly to every 2 hours (winter) |
 | `api.open-meteo.com` | HRRR and GFS model values for each saved place, and HRRR run time | Hourly; every 30 minutes while an alert is active |
@@ -231,7 +245,10 @@ The shared weather worker and an independent, on-demand radar helper use
 ## Troubleshooting
 
 - **Plugin status:** `qs ipc -i <instance> call shaggyrs6.weather-sentry.service status` prints the worker state, settings and data status for each place. The instance comes from `qs list --all`.
-- **"No alert data":** NWS alerts for at least one place are older than 10 minutes. Check your network, and use weather.gov or local media meanwhile.
+- **NWS bulletin archive** is a partial backup for tornado and severe thunderstorm watches and warnings during an outage. It appears only after a failed check with missing or stale primary data. It uses the saved point’s previously verified NWS office and county, so a new place must first connect successfully. Weather Sentry checks recent US bulletins from that office (up to six hours), matching warning polygons or watch counties locally. No coordinates go to the archive, though the requested bulletins can reveal the region.
+- The archive time is the newest entry in the national listing. Entries disappear at expiry, on a failed archive refresh or when the listing is over five minutes old. The archive can lag or miss changes, including cancellations. **An empty list does not mean there are no alerts.** It cannot clear the outage message, change Auto Geek or send notifications. Check official sources for current alerts.
+- **NWS alerts unavailable** means the NWS service returned a server error. **NWS check failed** covers connection problems, rate limits and unusable responses. Open the panel for the affected place, the last successful check and the earliest automatic retry in desktop local time. The message clears after a successful check. A recent, unexpired alert stays visible until it expires or the feed becomes stale after ten minutes.
+- **No alert data** means the app cannot establish current alert coverage. Use [weather.gov](https://www.weather.gov/) or local media for current alerts. Outlooks and model data are checked separately and cannot establish that there are no warnings.
 - **"Worker stopped":** the shell restarts the worker after 15 minutes without a valid update, including during startup. After three consecutive failures it retries every 10 minutes. Restarting the shell starts an immediate retry cycle.
 
 ## Development

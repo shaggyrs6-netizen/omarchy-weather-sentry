@@ -637,11 +637,62 @@ ShellRoot {
             load(demo)
         }
 
+        function step15_outage() {
+            var s = clone(demo)
+            delete s.demo
+            s.locations = [s.locations[0]]
+            var l = s.locations[0]
+            l.alerts.issue = {kind:"service", retryAt:s.generatedAt+500}
+            l.alerts.data.alerts[0].validUntil = s.generatedAt+450
+            l.alerts.data.alerts[1].validUntil = s.generatedAt+450
+            l.spc.days[0].data.cat.valid = new Date((s.generatedAt-1800)*1000).toISOString()
+            l.spc.days[0].data.cat.expires = new Date((s.generatedAt+1800)*1000).toISOString()
+            load(s)
+            compare(texts(panel, "alertEvent"), ["Flash Flood Warning", "Flood Watch"])
+            verify(findChild(panel, "outageTitle").visible)
+            svc.now = s.generatedAt+550
+            compare(texts(panel, "alertEvent"), [])
+            compare(widget.label, "NWS alerts unavailable")
+            compare(findChild(panel, "outageRetry").text, "Retrying automatically.")
+            l.alerts = {status:"stale", fetchedAt:s.generatedAt-720, data:null, issue:l.alerts.issue}
+            s.pill = {kind:"nodata",locationId:l.id,locationName:l.name}
+            load(s)
+            verify(!findChild(panel, "alertsStatus").visible)
+            verify(findChild(panel, "outageLast").text.includes("Last successful check"))
+            verify(findChild(panel, "outageRetry").text.includes("Automatic retry"))
+            verify(findChild(panel, "outageOther").visible)
+            capture(findChild(panel, "alertsSection"), "alerts-service-unavailable")
+            l.alerts.issue.bulletins = {asOf:s.generatedAt, items:[
+                {event:"Tornado Watch",office:"KOHX",sent:s.generatedAt-120,until:s.generatedAt+240}]}
+            load(s)
+            verify(findChild(panel, "capTitle").visible)
+            verify(texts(panel, "capBulletin")[0].includes("Tornado Watch"))
+            compare(widget.label, "NWS alerts unavailable")
+            capture(findChild(panel, "alertsSection"), "recent-bulletins")
+            svc.now = s.generatedAt+241
+            compare(texts(panel, "capBulletin"), [])
+            svc.now = s.generatedAt+301
+            verify(!findChild(panel, "capTitle").visible)
+            delete l.alerts.issue.bulletins
+            l.alerts.issue.kind = "connection"
+            l.alerts.fetchedAt = null
+            l.alerts.status = "missing"
+            l.ingredients.status = "missing"
+            load(s)
+            compare(widget.label, "NWS check failed")
+            verify(!findChild(panel, "outageOther").visible)
+            compare(findChild(panel, "outageLast").text, "No successful alert check yet.")
+            svc.now = s.generatedAt+901
+            verify(!findChild(panel, "outageTitle").visible)
+            load(demo)
+            verify(!findChild(panel, "outageTitle").visible)
+        }
+
         function test_all() {
             var steps = [step1_alert_pill_and_panel, step2_other_location_shows_missing_layers,
                          step3_pill_states, step4_stalled_worker_never_reads_as_current,
                          step5_markup_is_never_rendered, step7_settings_reach_the_worker,
-                         step9_winter_outlook_and_card, step11_views, step12_threats, step13_autoGeek, step14_radar, step6_configure_and_bad_input,
+                         step9_winter_outlook_and_card, step11_views, step12_threats, step13_autoGeek, step14_radar, step15_outage, step6_configure_and_bad_input,
                          step8_search_and_save_location, step10_worker_recovers_after_repeated_failures]
             var done = 0
             try {
